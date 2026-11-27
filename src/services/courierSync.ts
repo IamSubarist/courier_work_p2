@@ -1,0 +1,235 @@
+import { supabase } from '../lib/supabase';
+import seedData from '../data/seedData.json';
+import type { PeriodConfig, ShiftInput } from '../types/courier';
+
+interface DbPeriodRow {
+  id: string;
+  user_id: string;
+  code: string;
+  name: string;
+  bonus1_rate: number;
+  bonus2_rate: number;
+  deposit_per_day: number;
+}
+
+interface DbShiftRow {
+  id: string;
+  user_id: string;
+  period_id: string;
+  shift_date: string;
+  odometer: number | null;
+  km: number;
+  orders: number;
+  base_pay: number;
+  bonus1: boolean;
+  bonus2: boolean;
+  extra_bonus: boolean;
+  extra_bonus_amount: number;
+  car_cost_override: number | null;
+  fuel_cost: number;
+  fuel_liters: number;
+}
+
+function mapShiftRow(row: DbShiftRow): ShiftInput {
+  return {
+    id: row.id,
+    periodId: row.period_id,
+    date: row.shift_date,
+    odometer: row.odometer !== null ? Number(row.odometer) : null,
+    km: Number(row.km),
+    orders: Number(row.orders),
+    basePay: Number(row.base_pay),
+    bonus1: Boolean(row.bonus1),
+    bonus2: Boolean(row.bonus2),
+    extraBonus: Boolean(row.extra_bonus),
+    extraBonusAmount: Number(row.extra_bonus_amount),
+    carCostOverride:
+      row.car_cost_override !== null ? Number(row.car_cost_override) : null,
+    fuelCost: Number(row.fuel_cost),
+    fuelLiters: Number(row.fuel_liters),
+  };
+}
+
+export async function seedInitialUserData(userId: string): Promise<PeriodConfig[]> {
+  const initialPeriods = seedData as PeriodConfig[];
+  const result: PeriodConfig[] = [];
+
+  for (const p of initialPeriods) {
+    const { data: insertedPeriod, error: pErr } = await supabase
+      .from('periods')
+      .upsert(
+        {
+          user_id: userId,
+          code: p.id,
+          name: p.name,
+          bonus1_rate: p.bonus1Rate,
+          bonus2_rate: p.bonus2Rate,
+          deposit_per_day: p.depositPerDay,
+        },
+        { onConflict: 'user_id,code' }
+      )
+      .select()
+      .single<DbPeriodRow>();
+
+    if (pErr || !insertedPeriod) {
+      throw pErr ?? new Error('Не удалось создать период');
+    }
+
+    const shiftRows = p.shifts.map((s) => ({
+      user_id: userId,
+      period_id: insertedPeriod.id,
+      shift_date: s.date,
+      odometer: s.odometer,
+      km: s.km,
+      orders: s.orders,
+      base_pay: s.basePay,
+      bonus1: s.bonus1,
+      bonus2: s.bonus2,
+      extra_bonus: s.extraBonus,
+      extra_bonus_amount: s.extraBonusAmount,
+      car_cost_override: s.carCostOverride,
+      fuel_cost: s.fuelCost,
+      fuel_liters: s.fuelLiters,
+    }));
+
+    let mappedShifts: ShiftInput[] = [];
+    if (shiftRows.length > 0) {
+      const { data: insertedShifts, error: sErr } = await supabase
+        .from('shifts')
+        .insert(shiftRows)
+        .select();
+
+      if (sErr) throw sErr;
+      mappedShifts = ((insertedShifts ?? []) as DbShiftRow[]).map(mapShiftRow);
+    }
+
+    result.push({
+      id: insertedPeriod.id,
+      name: insertedPeriod.name,
+      bonus1Rate: Number(insertedPeriod.bonus1_rate),
+      bonus2Rate: Number(insertedPeriod.bonus2_rate),
+      depositPerDay: Number(insertedPeriod.deposit_per_day),
+      shifts: mappedShifts,
+    });
+  }
+
+  return result;
+}
+
+export async function fetchUserPeriods(userId: string): Promise<PeriodConfig[]> {
+  const { data: periodRows, error: pErr } = await supabase
+    .from('periods')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true });
+
+  if (pErr) throw pErr;
+
+  if (!periodRows || periodRows.length === 0) {
+    return await seedInitialUserData(userId);
+  }
+
+  const { data: shiftRows, error: sErr } = await supabase
+    .from('shifts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('shift_date', { ascending: true });
+
+  if (sErr) throw sErr;
+
+  const shiftsByPeriod = new Map<string, ShiftInput[]>();
+  for (const row of (shiftRows ?? []) as DbShiftRow[]) {
+    const list = shiftsByPeriod.get(row.period_id) ?? [];
+    list.push(mapShiftRow(row));
+    shiftsByPeriod.set(row.period_id, list);
+  }
+
+  return (periodRows as DbPeriodRow[]).map((p) => ({
+    id: p.id,
+    name: p.name,
+    bonus1Rate: Number(p.bonus1_rate),
+    bonus2Rate: Number(p.bonus2_rate),
+    depositPerDay: Number(p.deposit_per_day),
+    shifts: shiftsByPeriod.get(p.id) ?? [],
+  }));
+}
+
+export async function upsertShiftRemote(
+  userId: string,
+  shift: ShiftInput
+): Promise<ShiftInput> {
+  const isLocalId = shift.id.startsWith('custom-') || shift.id.startsWith('p1-') || shift.id.startsWith('p2-');
+  const payload = {
+    ...(isLocalId ? {} : { id: shift.id }),
+    user_id: userId,
+    period_id: shift.periodId,
+    shift_date: shift.date,
+    odometer: shift.odometer,
+    km: shift.km,
+    orders: shift.orders,
+    base_pay: shift.basePay,
+    bonus1: shift.bonus1,
+    bonus2: shift.bonus2,
+    extra_bonus: shift.extraBonus,
+    extra_bonus_amount: shift.extraBonusAmount,
+    car_cost_override: shift.carCostOverride,
+    fuel_cost: shift.fuelCost,
+    fuel_liters: shift.fuelLiters,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from('shifts')
+    .upsert(payload)
+    .select()
+    .single<DbShiftRow>();
+
+  if (error || !data) throw error ?? new Error('Не удалось сохранить смену');
+  return mapShiftRow(data);
+}
+
+export async function deleteShiftRemote(
+  userId: string,
+  shiftId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from('shifts')
+    .delete()
+    .eq('id', shiftId)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function updatePeriodRatesRemote(
+  userId: string,
+  periodId: string,
+  patch: Partial<Pick<PeriodConfig, 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+): Promise<void> {
+  const dbPatch: Record<string, number> = {};
+  if (patch.bonus1Rate !== undefined) dbPatch.bonus1_rate = patch.bonus1Rate;
+  if (patch.bonus2Rate !== undefined) dbPatch.bonus2_rate = patch.bonus2Rate;
+  if (patch.depositPerDay !== undefined) dbPatch.deposit_per_day = patch.depositPerDay;
+
+  const { error } = await supabase
+    .from('periods')
+    .update(dbPatch)
+    .eq('id', periodId)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function resetToSeedRemote(userId: string): Promise<PeriodConfig[]> {
+  const { error: delShiftsErr } = await supabase
+    .from('shifts')
+    .delete()
+    .eq('user_id', userId);
+  if (delShiftsErr) throw delShiftsErr;
+
+  const { error: delPeriodsErr } = await supabase
+    .from('periods')
+    .delete()
+    .eq('user_id', userId);
+  if (delPeriodsErr) throw delPeriodsErr;
+
+  return await seedInitialUserData(userId);
+}
