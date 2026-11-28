@@ -35,6 +35,7 @@ export interface ComputedShift extends ShiftInput {
   carCost: number; // Расход на авто (M)
   fuelPricePerLiter: number | null; // Цена / л (P)
   shiftEarnings: number; // Заработок за смену до АЗС (Q)
+  estFuelCost: number; // Расчетный расход топлива за смену по среднему ценнику
   netProfitEst: number; // Чистый доход за день с учетом ср. расхода (R)
   onHand: number; // На руках с АЗС (S)
   cumulativeBalance: number; // Накопительный баланс (T)
@@ -66,6 +67,13 @@ export interface WeekdayStat {
   avgEarnings: number;
 }
 
+export interface BenchmarkTargets {
+  minIncomePerKm: number;
+  maxCostPerKm: number;
+  minMarginPerKm: number;
+  maxKmPerOrder: number;
+}
+
 export interface BenchmarkItem {
   id: string;
   label: string;
@@ -75,6 +83,8 @@ export interface BenchmarkItem {
   unit: string;
   passed: boolean;
   progressPct: number;
+  formula: string;
+  source: string;
   recommendation: string;
   priority: 'Критический' | 'Высокий' | 'Средний' | 'Базовый';
 }
@@ -103,9 +113,48 @@ export interface PeriodSummary {
   costPerKm: number;
   netMarginPerKm: number;
   avgKmPerOrder: number;
+  avgFuelPerOrder: number;
   avgIncomePerOrder: number;
+  avgIncomePerShift: number;
+  avgBonusPerOrder: number;
+  bonusSharePct: number;
   avgConsumptionPer100: number;
   avgFuelPrice: number;
+}
+
+export interface PeriodDeltaMetric {
+  current: number;
+  previous: number;
+  deltaPct: number | null;
+}
+
+export interface PeriodComparison {
+  currentName: string;
+  previousName: string;
+  moneyOnHand: PeriodDeltaMetric;
+  totalIncome: PeriodDeltaMetric;
+  incomePerKm: PeriodDeltaMetric;
+  avgIncomePerOrder: PeriodDeltaMetric;
+}
+
+export interface PeriodForecast {
+  periodName: string;
+  daysElapsed: number;
+  totalDays: number;
+  daysRemaining: number;
+  currentOnHand: number;
+  projectedOnHand: number;
+  projectedIncome: number;
+  avgOnHandPerDay: number;
+}
+
+export interface QuickPulse {
+  latestShift: ComputedShift | null;
+  recentLabel: string;
+  recentShiftsCount: number;
+  recentOrders: number;
+  recentKm: number;
+  recentOnHand: number;
 }
 
 export interface DashboardData {
@@ -116,4 +165,7 @@ export interface DashboardData {
   expenseProfit: ExpenseProfitSlice[];
   weekdayStats: WeekdayStat[];
   benchmarks: BenchmarkItem[];
+  comparison: PeriodComparison | null;
+  forecast: PeriodForecast | null;
+  pulse: QuickPulse;
 }

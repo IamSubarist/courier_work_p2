@@ -1,60 +1,69 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f7f7f5;
-  --bg-sidebar: #f1f0ec;
+  --bg-canvas: #f8f9fb;
+  --bg-sidebar: #f1f4f9;
   --bg-surface: #ffffff;
-  --bg-recessed: #ecebe6;
-  --bg-hover: rgba(17, 19, 21, 0.04);
-  --ink-primary: #111315;
-  --ink-secondary: #525866;
-  --ink-muted: #767d8a;
-  --border-subtle: rgba(17, 19, 21, 0.08);
-  --border-strong: rgba(17, 19, 21, 0.16);
-  --accent: #e8590c;
-  --accent-hover: #d9480f;
-  --accent-soft: rgba(232, 89, 12, 0.1);
-  --profit: #0d7a55;
-  --profit-soft: rgba(13, 122, 85, 0.1);
-  --cost: #c92a2a;
-  --cost-soft: rgba(201, 42, 42, 0.09);
-  --shadow-card: 0 1px 2px rgba(17, 19, 21, 0.04), 0 4px 12px -4px rgba(17, 19, 21, 0.05);
-  --shadow-modal: 0 24px 48px -12px rgba(17, 19, 21, 0.22);
+  --bg-recessed: #eef2f7;
+  --bg-hover: rgba(15, 23, 42, 0.04);
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --profit: #059669;
+  --profit-soft: rgba(5, 150, 105, 0.1);
+  --cost: #e11d48;
+  --cost-soft: rgba(225, 29, 72, 0.09);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+  --shadow-modal: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-css: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .dark {
-  --bg-canvas: #0c0d10;
-  --bg-sidebar: #111318;
-  --bg-surface: #16181f;
-  --bg-recessed: #1e212b;
+  --bg-canvas: #0b0e14;
+  --bg-sidebar: #10141d;
+  --bg-surface: #151a25;
+  --bg-recessed: #1c2331;
   --bg-hover: rgba(255, 255, 255, 0.05);
-  --ink-primary: #f1f3f5;
-  --ink-secondary: #a1a7b3;
-  --ink-muted: #6c7380;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --ink-muted: #64748b;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --accent: #ff7a2f;
-  --accent-hover: #ff8c4a;
-  --accent-soft: rgba(255, 122, 47, 0.14);
-  --profit: #20c997;
-  --profit-soft: rgba(32, 201, 151, 0.13);
-  --cost: #ff6b6b;
-  --cost-soft: rgba(255, 107, 107, 0.13);
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.15);
+  --profit: #10b981;
+  --profit-soft: rgba(16, 185, 129, 0.14);
+  --cost: #fb7185;
+  --cost-soft: rgba(251, 113, 133, 0.14);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px -6px rgba(0, 0, 0, 0.4);
   --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.7);
 }
 
 @layer base {
   html {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
     text-rendering: optimizeLegibility;
+    font-size: 14px;
+  }
+
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   body {
@@ -98,6 +107,112 @@
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
+}
+
+/* Ant Design unified typography & mobile-friendly refinements */
+.ant-btn,
+.ant-select,
+.ant-select-selector,
+.ant-select-dropdown,
+.ant-picker,
+.ant-picker-dropdown,
+.ant-input,
+.ant-input-number,
+.ant-input-affix-wrapper,
+.ant-segmented,
+.ant-table,
+.ant-modal,
+.ant-drawer,
+.ant-tag {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+.ant-btn-lg {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+.ant-select-lg .ant-select-selection-item,
+.ant-select-lg .ant-select-selection-placeholder,
+.ant-input-lg,
+.ant-input-number-lg input,
+.ant-picker-large input {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+}
+
+.header-period-select .ant-select-selector {
+  padding-inline: 8px 24px !important;
+}
+
+.header-period-select .ant-select-selection-item {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ink-primary) !important;
+}
+
+.header-period-select .ant-select-arrow {
+  inset-inline-end: 4px !important;
+}
+
+/* Fix browser autofill background inside Ant Design inputs */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-recessed) inset !important;
+  -webkit-text-fill-color: var(--ink-primary) !important;
+  caret-color: var(--ink-primary) !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.ant-segmented-lg .ant-segmented-item-label {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+.ant-table-wrapper .ant-table {
+  background: transparent !important;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--bg-canvas) !important;
+  color: var(--ink-muted) !important;
+  font-size: 11px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--border-subtle) !important;
+  background: var(--bg-surface);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: var(--bg-recessed) !important;
+}
+
+.ant-table-cell-fix-left,
+.ant-table-cell-fix-right {
+  background: var(--bg-surface) !important;
+  z-index: 2 !important;
+}
+
+.ant-table-thead > tr > th.ant-table-cell-fix-left,
+.ant-table-thead > tr > th.ant-table-cell-fix-right {
+  background: var(--bg-canvas) !important;
+  z-index: 3 !important;
+}
+
+.ant-table-tbody > tr:hover > td.ant-table-cell-fix-left,
+.ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
+  background: var(--bg-recessed) !important;
+}
+
+.ant-modal-content,
+.ant-drawer-content {
+  background-color: var(--bg-surface) !important;
 }
 
 /* Press scales to 0.96 over 150ms ease-out (per better-motion) */

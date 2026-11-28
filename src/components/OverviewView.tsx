@@ -1,10 +1,35 @@
-import { ArrowUpRight, CheckCircle2, AlertTriangle } from 'lucide-react';
-import type { DashboardData } from '../types/courier';
-import { formatNumber, formatRub } from '../utils/calculations';
+import { useState } from 'react';
+import { Button, Dropdown, InputNumber, Modal, Progress, Table, Tag } from 'antd';
+import type { MenuProps } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import type {
+  BenchmarkTargets,
+  DashboardData,
+  PeriodSummary,
+} from '../types/courier';
+import { formatDateFull, formatNumber, formatRub } from '../utils/calculations';
+import { exportShiftsToCsv, printPeriodReport } from '../utils/exportReport';
 import { AnimatedNumber } from './AnimatedNumber';
 
 interface OverviewViewProps {
   data: DashboardData;
+  benchmarkTargets: BenchmarkTargets;
+  onUpdateBenchmarkTargets: (patch: Partial<BenchmarkTargets>) => void;
+  onResetBenchmarkTargets: () => void;
   onNavigate: (tab: 'overview' | 'analytics' | 'journal' | 'settings') => void;
   onSelectPeriod: (periodId: string | 'all') => void;
   onAddShift: () => void;
@@ -12,67 +37,231 @@ interface OverviewViewProps {
 
 export function OverviewView({
   data,
+  benchmarkTargets,
+  onUpdateBenchmarkTargets,
+  onResetBenchmarkTargets,
   onNavigate,
   onSelectPeriod,
   onAddShift,
 }: OverviewViewProps) {
-  const { summary, benchmarks, periodSummaries, expenseProfit } = data;
+  const {
+    summary,
+    benchmarks,
+    periodSummaries,
+    expenseProfit,
+    comparison,
+    forecast,
+    pulse,
+    shifts,
+  } = data;
   const passedCount = benchmarks.filter((b) => b.passed).length;
+  const [targetsModalOpen, setTargetsModalOpen] = useState(false);
+
+  const exportMenuItems: MenuProps['items'] = [
+    {
+      key: 'csv',
+      label: 'Скачать CSV (Excel)',
+      icon: <FileSpreadsheet className="w-4 h-4 text-[var(--profit)]" />,
+      onClick: () => exportShiftsToCsv(shifts, summary.name),
+    },
+    {
+      key: 'pdf',
+      label: 'Печать / Отчёт PDF',
+      icon: <FileText className="w-4 h-4 text-[var(--accent)]" />,
+      onClick: () => printPeriodReport(data),
+    },
+  ];
+
+  const periodColumns: ColumnsType<PeriodSummary> = [
+    {
+      title: 'Учетный период',
+      dataIndex: 'name',
+      key: 'name',
+      fixed: 'left',
+      width: 140,
+      render: (name: string) => (
+        <span className="text-[13px] font-semibold text-[var(--ink-primary)] whitespace-nowrap">
+          {name}
+        </span>
+      ),
+    },
+    {
+      title: 'Смен',
+      dataIndex: 'shiftsCount',
+      key: 'shiftsCount',
+      align: 'right',
+      width: 72,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap">
+          {val}
+        </span>
+      ),
+    },
+    {
+      title: 'Общий доход',
+      dataIndex: 'totalIncome',
+      key: 'totalIncome',
+      align: 'right',
+      width: 124,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean font-semibold text-[var(--ink-primary)] whitespace-nowrap">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'До АЗС',
+      dataIndex: 'netEarnings',
+      key: 'netEarnings',
+      align: 'right',
+      width: 118,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean text-[var(--ink-primary)] whitespace-nowrap">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'На руках',
+      dataIndex: 'moneyOnHand',
+      key: 'moneyOnHand',
+      align: 'right',
+      width: 120,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean font-semibold text-[var(--profit)] whitespace-nowrap">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Заказы',
+      dataIndex: 'totalOrders',
+      key: 'totalOrders',
+      align: 'right',
+      width: 86,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap">
+          {formatNumber(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Пробег',
+      dataIndex: 'totalKm',
+      key: 'totalKm',
+      align: 'right',
+      width: 108,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap">
+          {formatNumber(val)} км
+        </span>
+      ),
+    },
+    {
+      title: 'Доход / км',
+      dataIndex: 'incomePerKm',
+      key: 'incomePerKm',
+      align: 'right',
+      width: 110,
+      render: (val: number) => (
+        <span className="text-[13px] tabular-nums-clean font-semibold text-[var(--accent)] whitespace-nowrap">
+          {val.toFixed(2).replace('.', ',')} ₽
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Clean Operate Header — no eyebrow pill, clear hierarchy */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.2]">
-            Финансовый отчёт — {summary.name}
-          </h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            {summary.shiftsCount} смен, {formatNumber(summary.totalOrders)} заказов и{' '}
-            {formatNumber(summary.totalKm)} км рабочего пробега
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.2]">
+              Финансовый отчёт
+            </h1>
+            <span className="hidden sm:inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean">
+              {summary.name}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1 tabular-nums-clean">
+            {summary.shiftsCount} смен · {formatNumber(summary.totalOrders)} заказов ·{' '}
+            {formatNumber(summary.totalKm)} км
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
+        {/* Mobile: single clean Export button (Add & Analytics are in bottom tabbar) */}
+        <div className="sm:hidden shrink-0">
+          <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+            <Button
+              size="middle"
+              icon={<Download className="w-4 h-4 text-[var(--ink-secondary)]" />}
+              className="!font-semibold"
+            >
+              Отчёт
+            </Button>
+          </Dropdown>
+        </div>
+
+        {/* Desktop: full action bar */}
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <Dropdown menu={{ items: exportMenuItems }} trigger={['click']}>
+            <Button
+              size="large"
+              icon={<Download className="w-4 h-4 text-[var(--ink-muted)]" />}
+              className="!font-semibold"
+            >
+              Отчёт
+            </Button>
+          </Dropdown>
+          <Button
+            size="large"
             onClick={() => onNavigate('analytics')}
-            className="btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            icon={<ArrowUpRight className="w-4 h-4 text-[var(--ink-muted)]" />}
+            iconPlacement="end"
+            className="!font-semibold"
           >
             Аналитика
-            <ArrowUpRight className="w-4 h-4 text-[var(--ink-muted)]" />
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            type="primary"
+            size="large"
             onClick={onAddShift}
-            className="btn-tactile inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white cursor-pointer"
+            icon={<Plus className="w-4 h-4" />}
+            className="!font-semibold !shadow-none"
           >
-            + Записать смену
-          </button>
+            Записать смену
+          </Button>
         </div>
       </div>
 
-      {/* Unified Architectural Ledger Surface (replaces 6 identical AI cards) */}
+      {/* Top Financial Card + 6-Widget Grid */}
       <section className="panel-surface rounded-2xl overflow-hidden">
-        {/* Top Asymmetric Split: Cash On Hand (Focal) vs Earnings & Unit Economics */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)]">
-          {/* Primary Balance Focal Column */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] bg-gradient-to-br from-[var(--accent-soft)]/35 via-[var(--bg-surface)] to-[var(--profit-soft)]/30">
+          {/* Primary Comparison: Net Earnings (before fuel) vs Money On Hand (after fuel) */}
           <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-semibold text-[var(--ink-secondary)]">
-                  Деньги на руках (после АЗС и аренды)
+            <div className="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
+              <div className="pr-3 sm:pr-5">
+                <div className="text-[11px] sm:text-xs font-semibold text-[var(--ink-secondary)] leading-snug">
+                  На руках (после АЗС)
                 </div>
-                <div className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] mt-1.5 leading-none">
+                <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 leading-none tabular-nums-clean">
                   <AnimatedNumber value={summary.moneyOnHand} decimals={2} suffix=" ₽" />
                 </div>
-              </div>
-              <div className="text-left sm:text-right">
-                <div className="text-xs font-medium text-[var(--ink-muted)]">
-                  Валовый доход
+                <div className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                  Выручка − авто − АЗС
                 </div>
-                <div className="text-lg font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-0.5">
-                  <AnimatedNumber value={summary.totalIncome} decimals={0} suffix=" ₽" />
+              </div>
+
+              <div className="pl-3 sm:pl-5">
+                <div className="text-[11px] sm:text-xs font-semibold text-[var(--ink-secondary)] leading-snug">
+                  Чистыми (до АЗС)
+                </div>
+                <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] mt-1.5 leading-none tabular-nums-clean">
+                  <AnimatedNumber value={summary.netEarnings} decimals={0} suffix=" ₽" />
+                </div>
+                <div className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                  Доход {formatRub(summary.totalIncome)} − авто
                 </div>
               </div>
             </div>
@@ -113,19 +302,19 @@ export function OverviewView({
             </div>
           </div>
 
-          {/* Right Column: Net Earnings & Unit Economics */}
+          {/* Right Column: Unit Economics */}
           <div className="lg:col-span-5 divide-y divide-[var(--border-subtle)] flex flex-col justify-between">
             <div className="p-4 sm:px-6 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-medium text-[var(--ink-secondary)]">
-                  Чистый заработок (до АЗС)
+                  Валовый доход за период
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-                  Выручка за вычетом аренды и депозита
+                  Бонусов за период: {formatRub(summary.totalBonuses)}
                 </div>
               </div>
               <div className="text-lg font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                <AnimatedNumber value={summary.netEarnings} decimals={0} suffix=" ₽" />
+                <AnimatedNumber value={summary.totalIncome} decimals={0} suffix=" ₽" />
               </div>
             </div>
 
@@ -140,7 +329,9 @@ export function OverviewView({
               </div>
               <div
                 className={`text-lg font-bold tracking-[-0.02em] ${
-                  summary.incomePerKm >= 25 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+                  summary.incomePerKm >= benchmarkTargets.minIncomePerKm
+                    ? 'text-[var(--profit)]'
+                    : 'text-[var(--cost)]'
                 }`}
               >
                 <AnimatedNumber value={summary.incomePerKm} decimals={2} suffix=" ₽" />
@@ -153,12 +344,14 @@ export function OverviewView({
                   Чистая маржа на 1 км
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-                  Бонусов за период: {formatRub(summary.totalBonuses)}
+                  Цель: не ниже {benchmarkTargets.minMarginPerKm} ₽/км
                 </div>
               </div>
               <div
                 className={`text-lg font-bold tracking-[-0.02em] ${
-                  summary.netMarginPerKm >= 10 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+                  summary.netMarginPerKm >= benchmarkTargets.minMarginPerKm
+                    ? 'text-[var(--profit)]'
+                    : 'text-[var(--cost)]'
                 }`}
               >
                 <AnimatedNumber value={summary.netMarginPerKm} decimals={2} suffix=" ₽" />
@@ -167,9 +360,9 @@ export function OverviewView({
           </div>
         </div>
 
-        {/* Bottom Hairline-Divided Operational Metrics Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-[var(--border-subtle)] divide-y lg:divide-y-0 divide-x divide-[var(--border-subtle)] bg-[var(--bg-canvas)]/40">
-          <div className="p-4 sm:px-6">
+        {/* 6-Widget Operational Grid (2 cols mobile, 3 cols desktop) */}
+        <div className="grid grid-cols-2 lg:grid-cols-3 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/40">
+          <div className="p-4 sm:px-6 border-b border-r border-[var(--border-subtle)]">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Выполнено заказов</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.totalOrders} decimals={0} suffix=" зак." />
@@ -179,7 +372,7 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="p-4 sm:px-6">
+          <div className="p-4 sm:px-6 border-b lg:border-r border-[var(--border-subtle)]">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Рабочий пробег</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.totalKm} decimals={0} suffix=" км" />
@@ -189,82 +382,221 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="p-4 sm:px-6">
+          <div className="p-4 sm:px-6 border-b border-r lg:border-r-0 border-[var(--border-subtle)]">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Средний доход / заказ</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.avgIncomePerOrder} decimals={0} suffix=" ₽" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              {summary.bonusShiftsCount} смен с бонусом
+              Смена: {formatRub(summary.avgIncomePerShift)} · бонус {summary.bonusSharePct.toFixed(0)}%
             </div>
           </div>
 
-          <div className="p-4 sm:px-6">
+          <div className="p-4 sm:px-6 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)]">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Пробег на 1 заказ</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.avgKmPerOrder} decimals={2} suffix=" км" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              Топливо: {formatNumber(summary.totalLiters, 1)} л
+              Топливо: {summary.avgFuelPerOrder.toFixed(2).replace('.', ',')} л / заказ
+            </div>
+          </div>
+
+          <div className="p-4 sm:px-6 border-r border-[var(--border-subtle)]">
+            <div className="text-xs font-medium text-[var(--ink-muted)]">Потрачено топлива</div>
+            <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
+              <AnimatedNumber value={summary.totalLiters} decimals={1} suffix=" л" />
+            </div>
+            <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
+              АЗС: {formatRub(summary.totalFuelCost)}{' '}
+              <span className="whitespace-nowrap">
+                (~{summary.avgFuelPrice.toFixed(2).replace('.', ',')} ₽/л)
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:px-6">
+            <div className="text-xs font-medium text-[var(--ink-muted)]">Аренда авто и депозит</div>
+            <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
+              <AnimatedNumber value={summary.totalCarCost} decimals={0} suffix=" ₽" />
+            </div>
+            <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
+              ~{summary.shiftsCount > 0 ? formatRub(summary.totalCarCost / summary.shiftsCount) : '0 ₽'} за смену
             </div>
           </div>
         </div>
       </section>
 
-      {/* Benchmarks — Hairline-Divided List (no nested cards inside cards) */}
+      {/* Pulse, Forecast & Period-over-Period Comparison (calmer flat surface for hierarchy) */}
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Latest Shift */}
+        <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--ink-muted)]">
+              Последняя смена
+            </span>
+            {pulse.latestShift && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
+                {formatDateFull(pulse.latestShift.date)}
+              </span>
+            )}
+          </div>
+          {pulse.latestShift ? (
+            <>
+              <div
+                className={`text-xl font-extrabold tracking-[-0.02em] tabular-nums-clean ${
+                  pulse.latestShift.onHand >= 0
+                    ? 'text-[var(--profit)]'
+                    : 'text-[var(--cost)]'
+                }`}
+              >
+                {formatRub(pulse.latestShift.onHand)}
+              </div>
+              <div className="text-xs text-[var(--ink-secondary)] tabular-nums-clean">
+                {pulse.latestShift.orders} зак. · {formatNumber(pulse.latestShift.km)} км · с расч. ГСМ: {formatRub(pulse.latestShift.netProfitEst)}
+              </div>
+            </>
+          ) : (
+            <div className="text-sm text-[var(--ink-muted)]">Нет данных</div>
+          )}
+        </div>
+
+        {/* 7-Day Rolling Pulse */}
+        <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--ink-muted)] whitespace-nowrap">
+              За 7 дней
+            </span>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean whitespace-nowrap">
+              {pulse.recentLabel}
+            </span>
+          </div>
+          <div className="text-xl font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] tabular-nums-clean">
+            {formatRub(pulse.recentOnHand)}
+          </div>
+          <div className="text-xs text-[var(--ink-secondary)] tabular-nums-clean">
+            {pulse.recentShiftsCount} смен · {formatNumber(pulse.recentOrders)} зак. · {formatNumber(pulse.recentKm)} км
+          </div>
+        </div>
+
+        {/* End-of-Period Forecast */}
+        {forecast && (
+          <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--ink-muted)] inline-flex items-center gap-1">
+                <CalendarClock className="w-3.5 h-3.5 text-[var(--accent)]" />
+                Прогноз ({forecast.periodName})
+              </span>
+              <span className="text-[11px] font-semibold text-[var(--accent)] tabular-nums-clean">
+                {forecast.daysElapsed}/{forecast.totalDays} дн.
+              </span>
+            </div>
+            <div className="text-xl font-extrabold tracking-[-0.02em] text-[var(--accent)] tabular-nums-clean">
+              ~{formatRub(forecast.projectedOnHand)}
+            </div>
+            <div className="text-xs text-[var(--ink-secondary)] tabular-nums-clean">
+              Темп: {formatRub(forecast.avgOnHandPerDay)}/день
+              {forecast.daysRemaining > 0
+                ? ` · осталось ${forecast.daysRemaining} дн.`
+                : ' · период завершён'}
+            </div>
+          </div>
+        )}
+
+        {/* Period-over-Period Comparison */}
+        {comparison && (
+          <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--ink-muted)]">
+                Vs прошлый период
+              </span>
+              <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
+                {comparison.previousName}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+              {[
+                { label: 'На руках', metric: comparison.moneyOnHand },
+                { label: 'Доход', metric: comparison.totalIncome },
+                { label: 'Доход/км', metric: comparison.incomePerKm },
+                { label: 'Ср. чек', metric: comparison.avgIncomePerOrder },
+              ].map(({ label, metric }) => {
+                const pct = metric.deltaPct;
+                const isUp = pct !== null && pct >= 0;
+                return (
+                  <div key={label} className="flex items-center justify-between gap-1">
+                    <span className="text-[var(--ink-secondary)] truncate">{label}</span>
+                    {pct !== null ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 font-bold tabular-nums-clean ${
+                          isUp ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+                        }`}
+                      >
+                        {isUp ? (
+                          <TrendingUp className="w-3 h-3" />
+                        ) : (
+                          <TrendingDown className="w-3 h-3" />
+                        )}
+                        {isUp ? '+' : ''}
+                        {pct.toFixed(0)}%
+                      </span>
+                    ) : (
+                      <span className="text-[var(--ink-muted)]">—</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Redesigned Efficiency Benchmarks (4 transparent cards) */}
       <section className="panel-surface rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
               Контрольные нормативы эффективности
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Ключевые ориентиры рентабельности смен
+              Прозрачный контроль рентабельности пробега и нагрузки на заказ
             </p>
           </div>
-          <span className="text-xs font-semibold text-[var(--profit)] tabular-nums-clean">
-            Выполнено {passedCount} из {benchmarks.length}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <Tag
+              color={passedCount === benchmarks.length ? 'success' : 'processing'}
+              className="!m-0 !px-2.5 !py-1 !rounded-lg !font-semibold tabular-nums-clean"
+            >
+              Выполнено {passedCount} из {benchmarks.length}
+            </Tag>
+            <Button
+              size="middle"
+              icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+              onClick={() => setTargetsModalOpen(true)}
+              className="!font-semibold"
+            >
+              Пороги
+            </Button>
+          </div>
         </div>
 
-        <div className="divide-y divide-[var(--border-subtle)]">
+        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {benchmarks.map((item) => (
             <div
               key={item.id}
-              className="px-5 sm:px-6 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-[var(--bg-hover)] transition-colors"
+              className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 flex flex-col justify-between gap-3"
             >
-              <div className="md:col-span-5 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-[var(--ink-primary)]">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--ink-primary)] leading-snug">
                     {item.label}
-                  </span>
-                  <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
-                    ({item.targetLabel})
-                  </span>
+                  </div>
+                  <div className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums-clean">
+                    Целевой порог: {item.targetLabel}
+                  </div>
                 </div>
-                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                  {item.recommendation}
-                </p>
-              </div>
-
-              <div className="md:col-span-4 flex items-center gap-3">
-                <div className="h-1.5 flex-1 rounded-full bg-[var(--bg-recessed)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.max(6, Math.min(100, item.progressPct))}%`,
-                      backgroundColor: item.passed ? 'var(--profit)' : 'var(--cost)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="md:col-span-3 flex items-center justify-between md:justify-end gap-3">
-                <span className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)]">
-                  {item.formattedActual}
-                </span>
                 <span
-                  className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 ${
+                  className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0 ${
                     item.passed
                       ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
                       : 'bg-[var(--cost-soft)] text-[var(--cost)]'
@@ -278,80 +610,230 @@ export function OverviewView({
                   {item.passed ? 'В норме' : 'Ниже цели'}
                 </span>
               </div>
+
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="tabular-nums-clean text-xl font-extrabold tracking-[-0.02em] text-[var(--ink-primary)]">
+                  {item.formattedActual}
+                </span>
+                <span
+                  className={`text-xs font-semibold tabular-nums-clean ${
+                    item.passed ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+                  }`}
+                >
+                  {(() => {
+                    const delta =
+                      item.id === 'income-km'
+                        ? item.actualValue - benchmarkTargets.minIncomePerKm
+                        : item.id === 'cost-km'
+                        ? benchmarkTargets.maxCostPerKm - item.actualValue
+                        : item.id === 'margin-km'
+                        ? item.actualValue - benchmarkTargets.minMarginPerKm
+                        : benchmarkTargets.maxKmPerOrder - item.actualValue;
+                    const unit = item.id === 'km-order' ? 'км' : '₽/км';
+                    const sign = delta >= 0 ? '+' : '−';
+                    const formatted = Math.abs(delta).toFixed(2).replace('.', ',');
+                    return item.passed
+                      ? `Запас: ${sign}${formatted} ${unit}`
+                      : `Отставание: ${formatted} ${unit}`;
+                  })()}
+                </span>
+              </div>
+
+              <Progress
+                percent={Math.round(Math.max(4, Math.min(100, item.progressPct)))}
+                showInfo={false}
+                size="small"
+                strokeColor={item.passed ? '#059669' : '#e11d48'}
+                railColor="var(--bg-recessed)"
+              />
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5">
+                <div>
+                  <span className="text-[var(--ink-muted)]">Формула:</span> {item.formula}
+                </div>
+                <div className="tabular-nums-clean">
+                  <span className="text-[var(--ink-muted)]">Расчёт:</span> {item.source}
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Period Comparison Table */}
+      {/* Period Comparison Table (Ant Design Table with fixed left column & responsive scroll) */}
       <section className="panel-surface rounded-2xl overflow-hidden">
         <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
           <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
             Сравнение периодов
           </h2>
-          <button
-            type="button"
+          <Button
+            type="link"
+            size="small"
             onClick={() => onNavigate('journal')}
-            className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+            className="!px-0 !font-semibold"
           >
             Открыть журнал →
-          </button>
+          </Button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[640px]">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
-                <th className="py-2.5 px-5 sm:px-6 font-semibold">Учетный период</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Смен</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Общий доход</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Заработок</th>
-                <th className="py-2.5 px-3 font-semibold text-right">На руках</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Заказы</th>
-                <th className="py-2.5 px-3 font-semibold text-right">Пробег</th>
-                <th className="py-2.5 px-5 sm:px-6 font-semibold text-right">Доход / км</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
-              {periodSummaries.map((ps) => (
-                <tr
-                  key={ps.id}
-                  onClick={() => {
-                    onSelectPeriod(ps.id);
-                    onNavigate('journal');
-                  }}
-                  className="hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-                >
-                  <td className="py-3.5 px-5 sm:px-6 font-semibold text-[var(--ink-primary)]">
+        {/* Mobile Period Cards (no horizontal scroll needed) */}
+        <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+          {periodSummaries.map((ps) => (
+            <div
+              key={ps.id}
+              onClick={() => {
+                onSelectPeriod(ps.id);
+                onNavigate('journal');
+              }}
+              className="p-4 space-y-2.5 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[var(--ink-primary)]">
                     {ps.name}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean text-[var(--ink-secondary)]">
-                    {ps.shiftsCount}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean font-semibold text-[var(--ink-primary)]">
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
+                    {ps.shiftsCount} смен
+                  </span>
+                </div>
+                <span className="text-xs font-bold text-[var(--accent)] tabular-nums-clean whitespace-nowrap">
+                  {ps.incomePerKm.toFixed(2).replace('.', ',')} ₽/км
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-0.5">
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">Доход</div>
+                  <div className="text-[13px] font-semibold text-[var(--ink-primary)] tabular-nums-clean">
                     {formatRub(ps.totalIncome)}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean text-[var(--ink-primary)]">
-                    {formatRub(ps.netEarnings)}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean font-semibold text-[var(--profit)]">
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">На руках</div>
+                  <div className="text-[13px] font-bold text-[var(--profit)] tabular-nums-clean">
                     {formatRub(ps.moneyOnHand)}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean text-[var(--ink-secondary)]">
-                    {formatNumber(ps.totalOrders)}
-                  </td>
-                  <td className="py-3.5 px-3 text-right tabular-nums-clean text-[var(--ink-secondary)]">
-                    {formatNumber(ps.totalKm)} км
-                  </td>
-                  <td className="py-3.5 px-5 sm:px-6 text-right tabular-nums-clean font-semibold text-[var(--accent)]">
-                    {ps.incomePerKm.toFixed(2).replace('.', ',')} ₽
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[11px] text-[var(--ink-muted)]">Заказы / км</div>
+                  <div className="text-[13px] font-medium text-[var(--ink-secondary)] tabular-nums-clean">
+                    {formatNumber(ps.totalOrders)} / {formatNumber(ps.totalKm)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden md:block">
+          <Table<PeriodSummary>
+            dataSource={periodSummaries}
+            columns={periodColumns}
+            rowKey="id"
+            pagination={false}
+            size="middle"
+            scroll={{ x: 'max-content' }}
+            onRow={(record) => ({
+              onClick: () => {
+                onSelectPeriod(record.id);
+                onNavigate('journal');
+              },
+              className: 'cursor-pointer',
+            })}
+          />
         </div>
       </section>
+
+      {/* Quick Benchmark Thresholds Modal */}
+      <Modal
+        open={targetsModalOpen}
+        onCancel={() => setTargetsModalOpen(false)}
+        title="Настройка нормативов эффективности"
+        footer={[
+          <Button
+            key="reset"
+            icon={<RotateCcw className="w-3.5 h-3.5" />}
+            onClick={onResetBenchmarkTargets}
+          >
+            Сбросить
+          </Button>,
+          <Button
+            key="done"
+            type="primary"
+            size="large"
+            onClick={() => setTargetsModalOpen(false)}
+          >
+            Готово
+          </Button>,
+        ]}
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
+          <div>
+            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              Мин. доход на 1 км (₽/км)
+            </label>
+            <InputNumber
+              size="large"
+              min={1}
+              step={1}
+              className="!w-full"
+              value={benchmarkTargets.minIncomePerKm}
+              onChange={(val) =>
+                onUpdateBenchmarkTargets({ minIncomePerKm: Number(val) || 0 })
+              }
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              Макс. себестоимость 1 км (₽/км)
+            </label>
+            <InputNumber
+              size="large"
+              min={1}
+              step={1}
+              className="!w-full"
+              value={benchmarkTargets.maxCostPerKm}
+              onChange={(val) =>
+                onUpdateBenchmarkTargets({ maxCostPerKm: Number(val) || 0 })
+              }
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              Мин. чистая маржа на 1 км (₽/км)
+            </label>
+            <InputNumber
+              size="large"
+              min={1}
+              step={1}
+              className="!w-full"
+              value={benchmarkTargets.minMarginPerKm}
+              onChange={(val) =>
+                onUpdateBenchmarkTargets({ minMarginPerKm: Number(val) || 0 })
+              }
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              Макс. пробег на заказ (км)
+            </label>
+            <InputNumber
+              size="large"
+              min={1}
+              step={0.5}
+              className="!w-full"
+              value={benchmarkTargets.maxKmPerOrder}
+              onChange={(val) =>
+                onUpdateBenchmarkTargets({ maxKmPerOrder: Number(val) || 0 })
+              }
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

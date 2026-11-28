@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { readSyncQueue, removeSyncOp } from '../lib/indexedDbCache';
 import seedData from '../data/seedData.json';
 import type { PeriodConfig, ShiftInput } from '../types/courier';
 
@@ -232,4 +233,51 @@ export async function resetToSeedRemote(userId: string): Promise<PeriodConfig[]>
   if (delPeriodsErr) throw delPeriodsErr;
 
   return await seedInitialUserData(userId);
+}
+
+export interface FlushResult {
+  processed: number;
+  remaining: number;
+  idReplacements: Record<string, ShiftInput>;
+}
+
+export async function flushSyncQueue(userId: string): Promise<FlushResult> {
+  const ops = await readSyncQueue(userId);
+  if (ops.length === 0) {
+    return { processed: 0, remaining: 0, idReplacements: {} };
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { processed: 0, remaining: ops.length, idReplacements: {} };
+  }
+
+  let processed = 0;
+  const idReplacements: Record<string, ShiftInput> = {};
+
+  for (const op of ops) {
+    try {
+      if (op.type === 'upsert_shift') {
+        const synced = await upsertShiftRemote(userId, op.shift);
+        idReplacements[op.shift.id] = synced;
+      } else if (op.type === 'delete_shift') {
+        if (!op.shiftId.startsWith('custom-')) {
+          await deleteShiftRemote(userId, op.shiftId);
+        }
+      } else if (op.type === 'update_period_rates') {
+        await updatePeriodRatesRemote(userId, op.periodId, op.patch);
+      }
+
+      await removeSyncOp(op.id);
+      processed += 1;
+    } catch {
+      // Stop on network/server failure so remaining ops stay ordered in queue
+      break;
+    }
+  }
+
+  return {
+    processed,
+    remaining: ops.length - processed,
+    idReplacements,
+  };
 }

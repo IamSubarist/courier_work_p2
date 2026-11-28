@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { Button, Empty, Input, Segmented, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
   Search,
   Fuel,
@@ -7,10 +9,11 @@ import {
   Trash2,
   ArrowUpDown,
   Plus,
-  Inbox,
+  FileSpreadsheet,
 } from 'lucide-react';
 import type { ComputedShift } from '../types/courier';
 import { formatDateFull, formatNumber, formatRub } from '../utils/calculations';
+import { exportShiftsToCsv } from '../utils/exportReport';
 
 interface JournalViewProps {
   shifts: ComputedShift[];
@@ -39,7 +42,11 @@ export function JournalView({
       if (q) {
         const dateFormatted = formatDateFull(s.date).toLowerCase();
         const weekday = s.weekdayShort.toLowerCase();
-        if (!dateFormatted.includes(q) && !weekday.includes(q) && !s.date.includes(q)) {
+        if (
+          !dateFormatted.includes(q) &&
+          !weekday.includes(q) &&
+          !s.date.includes(q)
+        ) {
           return false;
         }
       }
@@ -49,6 +56,218 @@ export function JournalView({
     return sortDesc ? [...list].reverse() : list;
   }, [shifts, search, filterMode, sortDesc]);
 
+  const filteredTotals = useMemo(
+    () =>
+      filteredShifts.reduce(
+        (acc, s) => ({
+          totalIncome: acc.totalIncome + s.totalIncome,
+          onHand: acc.onHand + s.onHand,
+          netProfitEst: acc.netProfitEst + s.netProfitEst,
+          fuelCost: acc.fuelCost + s.fuelCost,
+          km: acc.km + s.km,
+          orders: acc.orders + s.orders,
+        }),
+        {
+          totalIncome: 0,
+          onHand: 0,
+          netProfitEst: 0,
+          fuelCost: 0,
+          km: 0,
+          orders: 0,
+        }
+      ),
+    [filteredShifts]
+  );
+
+  const columns: ColumnsType<ComputedShift> = [
+    {
+      title: 'Дата',
+      dataIndex: 'date',
+      key: 'date',
+      fixed: 'left',
+      width: 126,
+      render: (_: string, shift: ComputedShift) => (
+        <div className="flex items-center gap-1.5 whitespace-nowrap">
+          <span className="tabular-nums-clean font-semibold text-[var(--ink-primary)] text-[13px]">
+            {formatDateFull(shift.date)}
+          </span>
+          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
+            {shift.weekdayShort}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: 'Пробег',
+      dataIndex: 'km',
+      key: 'km',
+      align: 'right',
+      width: 80,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
+          {formatNumber(val)} км
+        </span>
+      ),
+    },
+    {
+      title: 'Зак.',
+      dataIndex: 'orders',
+      key: 'orders',
+      align: 'right',
+      width: 58,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
+          {val}
+        </span>
+      ),
+    },
+    {
+      title: 'Оплата',
+      dataIndex: 'basePay',
+      key: 'basePay',
+      align: 'right',
+      width: 88,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--ink-primary)] whitespace-nowrap text-[13px]">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Бонусы',
+      dataIndex: 'totalBonuses',
+      key: 'totalBonuses',
+      align: 'right',
+      width: 92,
+      render: (val: number) =>
+        val > 0 ? (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean whitespace-nowrap">
+            +{formatRub(val)}
+          </span>
+        ) : (
+          <span className="text-[var(--ink-muted)] text-[13px]">—</span>
+        ),
+    },
+    {
+      title: 'Доход',
+      dataIndex: 'totalIncome',
+      key: 'totalIncome',
+      align: 'right',
+      width: 92,
+      render: (val: number) => (
+        <span className="tabular-nums-clean font-bold text-[var(--ink-primary)] whitespace-nowrap text-[13px]">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Авто',
+      dataIndex: 'carCost',
+      key: 'carCost',
+      align: 'right',
+      width: 82,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--ink-muted)] whitespace-nowrap text-[13px]">
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'АЗС',
+      dataIndex: 'fuelCost',
+      key: 'fuelCost',
+      align: 'right',
+      width: 84,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--cost)] whitespace-nowrap text-[13px]">
+          {val > 0 ? `−${formatRub(val)}` : '—'}
+        </span>
+      ),
+    },
+    {
+      title: 'На руках',
+      dataIndex: 'onHand',
+      key: 'onHand',
+      align: 'right',
+      width: 92,
+      render: (val: number) => (
+        <span
+          className={`tabular-nums-clean font-bold whitespace-nowrap text-[13px] ${
+            val >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+          }`}
+        >
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Расч. ГСМ',
+      dataIndex: 'estFuelCost',
+      key: 'estFuelCost',
+      align: 'right',
+      width: 90,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
+          ~{formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: 'Чист. (с ГСМ)',
+      dataIndex: 'netProfitEst',
+      key: 'netProfitEst',
+      align: 'right',
+      width: 108,
+      render: (val: number) => (
+        <span
+          className={`tabular-nums-clean font-bold whitespace-nowrap text-[13px] ${
+            val >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+          }`}
+        >
+          {formatRub(val)}
+        </span>
+      ),
+    },
+    {
+      title: '₽/км',
+      dataIndex: 'incomePerKm',
+      key: 'incomePerKm',
+      align: 'right',
+      width: 72,
+      render: (val: number) => (
+        <span className="tabular-nums-clean text-[13px] font-semibold text-[var(--ink-secondary)] whitespace-nowrap">
+          {val.toFixed(1).replace('.', ',')} ₽
+        </span>
+      ),
+    },
+    {
+      title: '',
+      key: 'actions',
+      fixed: 'right',
+      align: 'right',
+      width: 76,
+      render: (_: unknown, shift: ComputedShift) => (
+        <div className="inline-flex items-center gap-0.5 whitespace-nowrap">
+          <Button
+            type="text"
+            size="small"
+            onClick={() => onEditShift(shift)}
+            title="Редактировать"
+            icon={<Pencil className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
+          />
+          <Button
+            type="text"
+            size="small"
+            danger
+            onClick={() => onDeleteShift(shift.id, shift.periodId)}
+            title="Удалить"
+            icon={<Trash2 className="w-3.5 h-3.5" />}
+          />
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -57,87 +276,140 @@ export function JournalView({
             Журнал смен
           </h1>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Ежедневный учет заказов, пробега, бонусов и заправок АЗС
+            Ежедневный учет заказов, пробега, заправок и чистой прибыли с учетом расчетного топлива
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onAddShift}
-          className="btn-tactile inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          Добавить смену
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            size="large"
+            onClick={() => exportShiftsToCsv(filteredShifts, 'журнал')}
+            icon={<FileSpreadsheet className="w-4 h-4 text-[var(--profit)]" />}
+            className="!font-semibold"
+          >
+            CSV
+          </Button>
+          <Button
+            type="primary"
+            size="large"
+            onClick={onAddShift}
+            icon={<Plus className="w-4 h-4" />}
+            className="!font-semibold !shadow-none"
+          >
+            Добавить смену
+          </Button>
+        </div>
       </div>
 
       {/* Toolbar */}
-      <div className="panel-surface rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px] sm:w-64">
-            <Search className="w-4 h-4 text-[var(--ink-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Поиск по дате или дню…"
-              className="w-full pl-9 pr-3 py-2 rounded-xl text-base sm:text-sm bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
-            />
-          </div>
+      <div className="panel-surface rounded-2xl p-3 sm:p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+          <Input
+            size="large"
+            variant="filled"
+            allowClear
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            prefix={<Search className="w-4 h-4 text-[var(--ink-muted)]" />}
+            placeholder="Поиск по дате или дню…"
+            className="w-full sm:max-w-[250px]"
+          />
 
-          <div className="inline-flex p-1 rounded-xl bg-[var(--bg-recessed)]">
-            {(
-              [
-                { id: 'all', label: 'Все' },
-                { id: 'bonus', label: 'С бонусом' },
-                { id: 'fuel', label: 'С АЗС' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilterMode(tab.id)}
-                className={`btn-tactile px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                  filterMode === tab.id
-                    ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <Segmented<FilterMode>
+            size="large"
+            block
+            value={filterMode}
+            onChange={(val) => setFilterMode(val)}
+            className="w-full sm:w-auto sm:min-w-[280px]"
+            options={[
+              { label: 'Все', value: 'all' },
+              { label: 'С бонусом', value: 'bonus' },
+              { label: 'С АЗС', value: 'fuel' },
+            ]}
+          />
         </div>
 
-        <div className="flex items-center justify-between md:justify-end gap-2">
-          <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
+        <div className="flex items-center justify-between lg:justify-end gap-2.5 pt-1 sm:pt-0">
+          <span className="text-xs font-medium text-[var(--ink-muted)] tabular-nums-clean px-1">
             Показано: {filteredShifts.length}
           </span>
-          <button
-            type="button"
+          <Button
+            size="large"
+            type="text"
             onClick={() => setSortDesc((v) => !v)}
-            className="btn-tactile inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+            icon={<ArrowUpDown className="w-3.5 h-3.5 text-[var(--ink-secondary)]" />}
+            className="!font-semibold !bg-[var(--bg-recessed)] !border-0"
           >
-            <ArrowUpDown className="w-3.5 h-3.5" />
             {sortDesc ? 'Сначала новые' : 'Сначала старые'}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Empty State */}
-      {filteredShifts.length === 0 ? (
-        <div className="panel-surface rounded-2xl p-10 text-center flex flex-col items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[var(--bg-recessed)] text-[var(--ink-muted)] flex items-center justify-center">
-            <Inbox className="w-5 h-5" />
+      {/* Filtered Summary Strip */}
+      {filteredShifts.length > 0 && (
+        <div className="rounded-xl px-4 py-3 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <div className="text-[11px] text-[var(--ink-muted)]">Выручка</div>
+            <div className="text-[13px] font-bold text-[var(--ink-primary)] tabular-nums-clean">
+              {formatRub(filteredTotals.totalIncome)}
+            </div>
           </div>
           <div>
-            <h3 className="text-base font-bold text-[var(--ink-primary)]">
-              Смены не найдены
-            </h3>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1">
-              Сбросьте фильтры или запишите новую смену.
-            </p>
+            <div className="text-[11px] text-[var(--ink-muted)]">На руках (факт)</div>
+            <div
+              className={`text-[13px] font-bold tabular-nums-clean ${
+                filteredTotals.onHand >= 0
+                  ? 'text-[var(--profit)]'
+                  : 'text-[var(--cost)]'
+              }`}
+            >
+              {formatRub(filteredTotals.onHand)}
+            </div>
           </div>
+          <div>
+            <div className="text-[11px] text-[var(--ink-muted)]">Чистыми (с ГСМ)</div>
+            <div
+              className={`text-[13px] font-bold tabular-nums-clean ${
+                filteredTotals.netProfitEst >= 0
+                  ? 'text-[var(--profit)]'
+                  : 'text-[var(--cost)]'
+              }`}
+            >
+              {formatRub(filteredTotals.netProfitEst)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[var(--ink-muted)]">АЗС (факт)</div>
+            <div className="text-[13px] font-semibold text-[var(--cost)] tabular-nums-clean">
+              {filteredTotals.fuelCost > 0
+                ? `−${formatRub(filteredTotals.fuelCost)}`
+                : '0 ₽'}
+            </div>
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <div className="text-[11px] text-[var(--ink-muted)]">Заказы / Пробег</div>
+            <div className="text-[13px] font-semibold text-[var(--ink-secondary)] tabular-nums-clean">
+              {formatNumber(filteredTotals.orders)} зак. · {formatNumber(filteredTotals.km)} км
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {filteredShifts.length === 0 ? (
+        <div className="panel-surface rounded-2xl p-10 text-center">
+          <Empty
+            description={
+              <div className="space-y-1">
+                <div className="text-base font-bold text-[var(--ink-primary)]">
+                  Смены не найдены
+                </div>
+                <div className="text-sm text-[var(--ink-secondary)]">
+                  Сбросьте фильтры или запишите новую смену.
+                </div>
+              </div>
+            }
+          />
         </div>
       ) : (
         <>
@@ -147,7 +419,7 @@ export function JournalView({
               <div
                 key={shift.id}
                 onClick={() => onEditShift(shift)}
-                className="p-4 space-y-2.5 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="p-4 space-y-3 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -159,7 +431,7 @@ export function JournalView({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
                     {shift.totalBonuses > 0 && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean">
                         <Award className="w-3 h-3" />
@@ -175,27 +447,50 @@ export function JournalView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <div className="text-[11px] text-[var(--ink-muted)]">Выручка</div>
-                    <div className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)]">
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      Выручка ({shift.orders} зак. · {formatNumber(shift.km)} км)
+                    </div>
+                    <div className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)] mt-0.5">
                       {formatRub(shift.totalIncome)}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[11px] text-[var(--ink-muted)]">На руках</div>
+
+                  <div className="text-right">
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      На руках (факт АЗС)
+                    </div>
                     <div
-                      className={`tabular-nums-clean text-sm font-bold ${
+                      className={`tabular-nums-clean text-sm font-bold mt-0.5 ${
                         shift.onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
                       }`}
                     >
                       {formatRub(shift.onHand)}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-[11px] text-[var(--ink-muted)]">Заказы / км</div>
-                    <div className="tabular-nums-clean text-sm font-semibold text-[var(--ink-secondary)]">
-                      {shift.orders} / {formatNumber(shift.km)}
+
+                  <div className="pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      Расч. бензин (по ср.)
+                    </div>
+                    <div className="tabular-nums-clean text-xs font-semibold text-[var(--ink-secondary)] mt-0.5">
+                      ~{formatRub(shift.estFuelCost)}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-[var(--border-subtle)] text-right">
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      Чистыми (с расч. ГСМ)
+                    </div>
+                    <div
+                      className={`tabular-nums-clean text-sm font-bold mt-0.5 ${
+                        shift.netProfitEst >= 0
+                          ? 'text-[var(--profit)]'
+                          : 'text-[var(--cost)]'
+                      }`}
+                    >
+                      {formatRub(shift.netProfitEst)}
                     </div>
                   </div>
                 </div>
@@ -203,103 +498,16 @@ export function JournalView({
             ))}
           </div>
 
-          {/* Desktop Table */}
+          {/* Desktop Ant Design Table */}
           <div className="hidden md:block panel-surface rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 text-[11px] uppercase tracking-[0.05em] text-[var(--ink-muted)]">
-                    <th className="py-3 px-4 font-semibold">Дата</th>
-                    <th className="py-3 px-3 font-semibold text-right">Пробег</th>
-                    <th className="py-3 px-3 font-semibold text-right">Заказы</th>
-                    <th className="py-3 px-3 font-semibold text-right">Оплата</th>
-                    <th className="py-3 px-3 font-semibold text-right">Бонусы</th>
-                    <th className="py-3 px-3 font-semibold text-right">Общий доход</th>
-                    <th className="py-3 px-3 font-semibold text-right">Авто</th>
-                    <th className="py-3 px-3 font-semibold text-right">АЗС</th>
-                    <th className="py-3 px-3 font-semibold text-right">На руках</th>
-                    <th className="py-3 px-3 font-semibold text-right">Доход/км</th>
-                    <th className="py-3 px-4 font-semibold text-right">Действия</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] text-sm">
-                  {filteredShifts.map((shift) => (
-                    <tr
-                      key={shift.id}
-                      className="hover:bg-[var(--bg-hover)] transition-colors"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <span className="tabular-nums-clean font-semibold text-[var(--ink-primary)]">
-                            {formatDateFull(shift.date)}
-                          </span>
-                          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
-                            {shift.weekdayShort}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-[var(--ink-secondary)]">
-                        {formatNumber(shift.km)} км
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-[var(--ink-secondary)]">
-                        {shift.orders}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-[var(--ink-primary)]">
-                        {formatRub(shift.basePay)}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean">
-                        {shift.totalBonuses > 0 ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)]">
-                            +{formatRub(shift.totalBonuses)}
-                          </span>
-                        ) : (
-                          <span className="text-[var(--ink-muted)]">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean font-bold text-[var(--ink-primary)]">
-                        {formatRub(shift.totalIncome)}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-[var(--ink-muted)]">
-                        {formatRub(shift.carCost)}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-[var(--cost)]">
-                        {shift.fuelCost > 0 ? `−${formatRub(shift.fuelCost)}` : '—'}
-                      </td>
-                      <td
-                        className={`py-3 px-3 text-right tabular-nums-clean font-bold ${
-                          shift.onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
-                        }`}
-                      >
-                        {formatRub(shift.onHand)}
-                      </td>
-                      <td className="py-3 px-3 text-right tabular-nums-clean text-xs font-semibold text-[var(--ink-secondary)]">
-                        {shift.incomePerKm.toFixed(1).replace('.', ',')} ₽
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onEditShift(shift)}
-                            title="Редактировать"
-                            className="btn-tactile p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-recessed)] cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteShift(shift.id, shift.periodId)}
-                            title="Удалить"
-                            className="btn-tactile p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--cost)] hover:bg-[var(--cost-soft)] cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table<ComputedShift>
+              dataSource={filteredShifts}
+              columns={columns}
+              rowKey="id"
+              size="middle"
+              pagination={{ pageSize: 20, hideOnSinglePage: true }}
+              scroll={{ x: 'max-content' }}
+            />
           </div>
         </>
       )}

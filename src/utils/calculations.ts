@@ -1,14 +1,26 @@
 import type {
   BenchmarkItem,
+  BenchmarkTargets,
   ComputedShift,
   DashboardData,
   ExpenseProfitSlice,
   IncomeSourceSlice,
+  PeriodComparison,
   PeriodConfig,
+  PeriodDeltaMetric,
+  PeriodForecast,
   PeriodSummary,
+  QuickPulse,
   ShiftInput,
   WeekdayStat,
 } from '../types/courier';
+
+export const DEFAULT_BENCHMARK_TARGETS: BenchmarkTargets = {
+  minIncomePerKm: 25,
+  maxCostPerKm: 18,
+  minMarginPerKm: 10,
+  maxKmPerOrder: 15,
+};
 
 const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const WEEKDAYS_FULL = [
@@ -38,15 +50,23 @@ export function getWeekdayIndex(dateStr: string): number {
   return (dt.getDay() + 6) % 7;
 }
 
-export function computePeriodShifts(period: PeriodConfig): ComputedShift[] {
+export function computePeriodShifts(
+  period: PeriodConfig,
+  fallbackAvgConsumption = 0,
+  fallbackAvgFuelPrice = 0
+): ComputedShift[] {
   const sorted = [...period.shifts].sort((a, b) => a.date.localeCompare(b.date));
 
   const totalKm = sorted.reduce((acc, s) => acc + s.km, 0);
   const totalLiters = sorted.reduce((acc, s) => acc + s.fuelLiters, 0);
   const totalFuelCost = sorted.reduce((acc, s) => acc + s.fuelCost, 0);
 
-  const avgConsumptionPer100 = totalKm > 0 ? (totalLiters / totalKm) * 100 : 0;
-  const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : 0;
+  const avgConsumptionPer100 =
+    totalKm > 0 && totalLiters > 0
+      ? (totalLiters / totalKm) * 100
+      : fallbackAvgConsumption;
+  const avgFuelPrice =
+    totalLiters > 0 ? totalFuelCost / totalLiters : fallbackAvgFuelPrice;
 
   let runningBalance = 0;
 
@@ -64,9 +84,9 @@ export function computePeriodShifts(period: PeriodConfig): ComputedShift[] {
     const fuelPricePerLiter =
       shift.fuelLiters > 0 ? shift.fuelCost / shift.fuelLiters : null;
     const shiftEarnings = totalIncome - carCost;
-    const estFuelForShift =
-      (shift.km * avgConsumptionPer100) / 100 * avgFuelPrice;
-    const netProfitEst = shiftEarnings - estFuelForShift;
+    const estFuelCost =
+      ((shift.km * avgConsumptionPer100) / 100) * avgFuelPrice;
+    const netProfitEst = shiftEarnings - estFuelCost;
     const onHand = shiftEarnings - shift.fuelCost;
     runningBalance += onHand;
 
@@ -92,6 +112,7 @@ export function computePeriodShifts(period: PeriodConfig): ComputedShift[] {
       carCost,
       fuelPricePerLiter,
       shiftEarnings,
+      estFuelCost,
       netProfitEst,
       onHand,
       cumulativeBalance: runningBalance,
@@ -129,7 +150,11 @@ export function summarizeShifts(
   const costPerKm = totalKm > 0 ? (totalCarCost + totalFuelCost) / totalKm : 0;
   const netMarginPerKm = incomePerKm - costPerKm;
   const avgKmPerOrder = totalOrders > 0 ? totalKm / totalOrders : 0;
+  const avgFuelPerOrder = totalOrders > 0 ? totalLiters / totalOrders : 0;
   const avgIncomePerOrder = totalOrders > 0 ? totalIncome / totalOrders : 0;
+  const avgIncomePerShift = shifts.length > 0 ? totalIncome / shifts.length : 0;
+  const avgBonusPerOrder = totalOrders > 0 ? totalBonuses / totalOrders : 0;
+  const bonusSharePct = totalIncome > 0 ? (totalBonuses / totalIncome) * 100 : 0;
   const avgConsumptionPer100 = totalKm > 0 ? (totalLiters / totalKm) * 100 : 0;
   const avgFuelPrice = totalLiters > 0 ? totalFuelCost / totalLiters : 0;
 
@@ -157,7 +182,11 @@ export function summarizeShifts(
     costPerKm,
     netMarginPerKm,
     avgKmPerOrder,
+    avgFuelPerOrder,
     avgIncomePerOrder,
+    avgIncomePerShift,
+    avgBonusPerOrder,
+    bonusSharePct,
     avgConsumptionPer100,
     avgFuelPrice,
   };
@@ -165,13 +194,25 @@ export function summarizeShifts(
 
 export function buildDashboardData(
   periods: PeriodConfig[],
-  selectedPeriodId: string | 'all'
+  selectedPeriodId: string | 'all',
+  targets: BenchmarkTargets = DEFAULT_BENCHMARK_TARGETS
 ): DashboardData {
   const periodSummaries: PeriodSummary[] = [];
   const allComputedShifts: ComputedShift[] = [];
 
+  const globalRawShifts = periods.flatMap((p) => p.shifts);
+  const globalKm = globalRawShifts.reduce((acc, s) => acc + s.km, 0);
+  const globalLiters = globalRawShifts.reduce((acc, s) => acc + s.fuelLiters, 0);
+  const globalFuelCost = globalRawShifts.reduce((acc, s) => acc + s.fuelCost, 0);
+  const globalAvgConsumption = globalKm > 0 ? (globalLiters / globalKm) * 100 : 0;
+  const globalAvgFuelPrice = globalLiters > 0 ? globalFuelCost / globalLiters : 0;
+
   for (const period of periods) {
-    const computed = computePeriodShifts(period);
+    const computed = computePeriodShifts(
+      period,
+      globalAvgConsumption,
+      globalAvgFuelPrice
+    );
     periodSummaries.push(summarizeShifts(period.id, period.name, computed));
     allComputedShifts.push(...computed);
   }
@@ -210,25 +251,25 @@ export function buildDashboardData(
       name: 'Базовая оплата заказов',
       value: basePayTotal,
       share: incomeSum > 0 ? basePayTotal / incomeSum : 0,
-      color: '#FF6B1A',
+      color: '#2563eb',
     },
     {
       name: 'Бонус 1 170 ₽ (Яндекс)',
       value: summary.bonus1Total,
       share: incomeSum > 0 ? summary.bonus1Total / incomeSum : 0,
-      color: '#12805C',
+      color: '#059669',
     },
     {
       name: 'Прочие доп. бонусы',
       value: summary.extraBonusTotal,
       share: incomeSum > 0 ? summary.extraBonusTotal / incomeSum : 0,
-      color: '#2563EB',
+      color: '#0ea5e9',
     },
     {
       name: 'Бонус 350 ₽ (доп.)',
       value: summary.bonus2Total,
       share: incomeSum > 0 ? summary.bonus2Total / incomeSum : 0,
-      color: '#D97706',
+      color: '#f59e0b',
     },
   ];
 
@@ -239,19 +280,19 @@ export function buildDashboardData(
       name: 'Чистая прибыль (на руках)',
       value: Math.max(0, summary.moneyOnHand),
       share: totalDist > 0 ? Math.max(0, summary.moneyOnHand) / totalDist : 0,
-      color: '#12805C',
+      color: '#059669',
     },
     {
       name: 'Аренда авто и депозит',
       value: summary.totalCarCost,
       share: totalDist > 0 ? summary.totalCarCost / totalDist : 0,
-      color: '#64748B',
+      color: '#64748b',
     },
     {
       name: 'Топливо (АЗС)',
       value: summary.totalFuelCost,
       share: totalDist > 0 ? summary.totalFuelCost / totalDist : 0,
-      color: '#C93B2B',
+      color: '#e11d48',
     },
   ];
 
@@ -281,12 +322,17 @@ export function buildDashboardData(
     {
       id: 'income-km',
       label: 'Доход на 1 км пробега',
-      targetLabel: '> 25,00 ₽/км',
+      targetLabel: `> ${targets.minIncomePerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.incomePerKm,
       formattedActual: `${summary.incomePerKm.toFixed(2).replace('.', ',')} ₽/км`,
       unit: '₽/км',
-      passed: summary.incomePerKm >= 25,
-      progressPct: Math.min(100, (summary.incomePerKm / 40) * 100),
+      passed: summary.incomePerKm >= targets.minIncomePerKm,
+      progressPct:
+        targets.minIncomePerKm > 0
+          ? Math.min(100, (summary.incomePerKm / (targets.minIncomePerKm * 1.4)) * 100)
+          : 100,
+      formula: 'Валовый доход ÷ Общий пробег',
+      source: `${formatRub(summary.totalIncome)} ÷ ${formatNumber(summary.totalKm)} км`,
       recommendation:
         'Работать в зонах с повышенным спросом и коэффициентами',
       priority: 'Высокий',
@@ -294,12 +340,17 @@ export function buildDashboardData(
     {
       id: 'cost-km',
       label: 'Себестоимость 1 км (аренда + ГСМ)',
-      targetLabel: '< 18,00 ₽/км',
+      targetLabel: `< ${targets.maxCostPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.costPerKm,
       formattedActual: `${summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       unit: '₽/км',
-      passed: summary.costPerKm <= 18,
-      progressPct: Math.min(100, (summary.costPerKm / 25) * 100),
+      passed: summary.costPerKm <= targets.maxCostPerKm,
+      progressPct:
+        targets.maxCostPerKm > 0
+          ? Math.min(100, (summary.costPerKm / (targets.maxCostPerKm * 1.35)) * 100)
+          : 0,
+      formula: '(Аренда и депозит + АЗС) ÷ Общий пробег',
+      source: `${formatRub(summary.totalCarCost + summary.totalFuelCost)} ÷ ${formatNumber(summary.totalKm)} км`,
       recommendation:
         'Контролировать стиль вождения и заправляться по выгодным ценам',
       priority: 'Высокий',
@@ -307,59 +358,153 @@ export function buildDashboardData(
     {
       id: 'margin-km',
       label: 'Чистая маржа на 1 км',
-      targetLabel: '> 10,00 ₽/км',
+      targetLabel: `> ${targets.minMarginPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.netMarginPerKm,
       formattedActual: `${summary.netMarginPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       unit: '₽/км',
-      passed: summary.netMarginPerKm >= 10,
-      progressPct: Math.min(100, Math.max(0, (summary.netMarginPerKm / 22) * 100)),
-      recommendation:
-        'Удерживать чистую прибыль с каждого км пробега не ниже 10 ₽',
+      passed: summary.netMarginPerKm >= targets.minMarginPerKm,
+      progressPct:
+        targets.minMarginPerKm > 0
+          ? Math.min(100, Math.max(0, (summary.netMarginPerKm / (targets.minMarginPerKm * 1.8)) * 100))
+          : 100,
+      formula: 'Доход на 1 км − Себестоимость 1 км',
+      source: `${summary.incomePerKm.toFixed(2).replace('.', ',')} − ${summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км`,
+      recommendation: `Удерживать чистую прибыль с каждого км не ниже ${targets.minMarginPerKm} ₽`,
       priority: 'Критический',
     },
     {
       id: 'km-order',
       label: 'Средний рабочий пробег на заказ',
-      targetLabel: '< 15,0 км',
+      targetLabel: `< ${targets.maxKmPerOrder.toFixed(1).replace('.', ',')} км`,
       actualValue: summary.avgKmPerOrder,
       formattedActual: `${summary.avgKmPerOrder.toFixed(2).replace('.', ',')} км`,
       unit: 'км/зак.',
-      passed: summary.avgKmPerOrder <= 15,
-      progressPct: Math.min(100, (summary.avgKmPerOrder / 20) * 100),
+      passed: summary.avgKmPerOrder <= targets.maxKmPerOrder,
+      progressPct:
+        targets.maxKmPerOrder > 0
+          ? Math.min(100, (summary.avgKmPerOrder / (targets.maxKmPerOrder * 1.35)) * 100)
+          : 0,
+      formula: 'Общий пробег ÷ Количество заказов',
+      source: `${formatNumber(summary.totalKm)} км ÷ ${formatNumber(summary.totalOrders)} зак.`,
       recommendation:
         'Минимизировать холостой километраж при возвратах и переездах',
       priority: 'Средний',
     },
-    {
-      id: 'bonus-shifts',
-      label: 'Выполнение смен с бонусом',
-      targetLabel: 'Регулярно',
-      actualValue: summary.bonusShiftsCount,
-      formattedActual: `${summary.bonusShiftsCount} смен с бонусом`,
-      unit: 'смен',
-      passed: summary.bonusShiftsCount > 0,
-      progressPct:
-        summary.shiftsCount > 0
-          ? Math.min(100, (summary.bonusShiftsCount / summary.shiftsCount) * 100)
-          : 0,
-      recommendation:
-        'Закрывать минимальный порог заказов для гарантированных выплат',
-      priority: 'Высокий',
-    },
-    {
-      id: 'balance',
-      label: 'Контроль денег на руках',
-      targetLabel: 'Баланс > 0',
-      actualValue: summary.moneyOnHand,
-      formattedActual: formatRub(summary.moneyOnHand, 2),
-      unit: '₽',
-      passed: summary.moneyOnHand > 0,
-      progressPct: summary.moneyOnHand > 0 ? 100 : 15,
-      recommendation:
-        'Ежедневно фиксировать заправки и сверять остаток с приложением',
-      priority: 'Базовый',
-    },
   ];
+
+  const calcDelta = (current: number, previous: number): PeriodDeltaMetric => ({
+    current,
+    previous,
+    deltaPct: previous !== 0 ? ((current - previous) / Math.abs(previous)) * 100 : null,
+  });
+
+  let comparison: PeriodComparison | null = null;
+  if (periodSummaries.length >= 2) {
+    const targetIdx =
+      selectedPeriodId === 'all'
+        ? periodSummaries.length - 1
+        : periodSummaries.findIndex((p) => p.id === selectedPeriodId);
+    if (targetIdx > 0) {
+      const curr = periodSummaries[targetIdx];
+      const prev = periodSummaries[targetIdx - 1];
+      comparison = {
+        currentName: curr.name,
+        previousName: prev.name,
+        moneyOnHand: calcDelta(curr.moneyOnHand, prev.moneyOnHand),
+        totalIncome: calcDelta(curr.totalIncome, prev.totalIncome),
+        incomePerKm: calcDelta(curr.incomePerKm, prev.incomePerKm),
+        avgIncomePerOrder: calcDelta(curr.avgIncomePerOrder, prev.avgIncomePerOrder),
+      };
+    }
+  }
+
+  let forecast: PeriodForecast | null = null;
+  const forecastPeriod =
+    selectedPeriodId === 'all'
+      ? periods[periods.length - 1]
+      : periods.find((p) => p.id === selectedPeriodId);
+  const forecastSummary = forecastPeriod
+    ? periodSummaries.find((ps) => ps.id === forecastPeriod.id)
+    : undefined;
+
+  if (forecastPeriod && forecastSummary && forecastPeriod.shifts.length > 0) {
+    const periodShiftsSorted = [...forecastPeriod.shifts].sort((a, b) =>
+      a.date.localeCompare(b.date)
+    );
+    const firstDateStr = periodShiftsSorted[0].date;
+    const lastDateStr = periodShiftsSorted[periodShiftsSorted.length - 1].date;
+    const year = Number(firstDateStr.slice(0, 4)) || new Date().getFullYear();
+
+    let totalDays = 30;
+    let startMs = new Date(firstDateStr).getTime();
+
+    const rangeMatch = forecastPeriod.name.match(
+      /(\d{2})\.(\d{2})\s*[—–-]\s*(\d{2})\.(\d{2})/
+    );
+    if (rangeMatch) {
+      const [, d1, m1, d2, m2] = rangeMatch.map(Number);
+      const sDate = new Date(year, m1 - 1, d1);
+      const endYear = m2 < m1 ? year + 1 : year;
+      const eDate = new Date(endYear, m2 - 1, d2);
+      const diff = Math.round((eDate.getTime() - sDate.getTime()) / 86400000) + 1;
+      if (diff > 0 && diff <= 62) {
+        totalDays = diff;
+        startMs = sDate.getTime();
+      }
+    }
+
+    const lastMs = new Date(lastDateStr).getTime();
+    const rawElapsed = Math.round((lastMs - startMs) / 86400000) + 1;
+    const daysElapsed = Math.max(1, Math.min(totalDays, rawElapsed));
+    const daysRemaining = Math.max(0, totalDays - daysElapsed);
+    const avgOnHandPerDay = forecastSummary.moneyOnHand / daysElapsed;
+    const projectedOnHand =
+      daysRemaining > 0
+        ? avgOnHandPerDay * totalDays
+        : forecastSummary.moneyOnHand;
+    const projectedIncome =
+      daysRemaining > 0
+        ? (forecastSummary.totalIncome / daysElapsed) * totalDays
+        : forecastSummary.totalIncome;
+
+    forecast = {
+      periodName: forecastPeriod.name,
+      daysElapsed,
+      totalDays,
+      daysRemaining,
+      currentOnHand: forecastSummary.moneyOnHand,
+      projectedOnHand,
+      projectedIncome,
+      avgOnHandPerDay,
+    };
+  }
+
+  const latestShift =
+    activeShifts.length > 0 ? activeShifts[activeShifts.length - 1] : null;
+  let pulse: QuickPulse = {
+    latestShift,
+    recentLabel: 'Посл. 7 дней',
+    recentShiftsCount: 0,
+    recentOrders: 0,
+    recentKm: 0,
+    recentOnHand: 0,
+  };
+
+  if (latestShift) {
+    const latestMs = new Date(latestShift.date).getTime();
+    const weekAgoMs = latestMs - 6 * 86400000;
+    const recentShifts = activeShifts.filter(
+      (s) => new Date(s.date).getTime() >= weekAgoMs
+    );
+    pulse = {
+      latestShift,
+      recentLabel: `${formatDateShort(recentShifts[0]?.date ?? latestShift.date)}–${formatDateShort(latestShift.date)}`,
+      recentShiftsCount: recentShifts.length,
+      recentOrders: recentShifts.reduce((a, s) => a + s.orders, 0),
+      recentKm: recentShifts.reduce((a, s) => a + s.km, 0),
+      recentOnHand: recentShifts.reduce((a, s) => a + s.onHand, 0),
+    };
+  }
 
   return {
     shifts: activeShifts,
@@ -369,6 +514,9 @@ export function buildDashboardData(
     expenseProfit,
     weekdayStats,
     benchmarks,
+    comparison,
+    forecast,
+    pulse,
   };
 }
 

@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { ConfigProvider, theme as antdTheme, Button, Select } from 'antd';
+import ruRU from 'antd/locale/ru_RU';
+import dayjs from 'dayjs';
+import 'dayjs/locale/ru';
 import type { User } from '@supabase/supabase-js';
 import {
   LayoutDashboard,
@@ -14,30 +18,59 @@ import {
   LogOut,
   Cloud,
   HardDrive,
+  ChevronDown,
 } from 'lucide-react';
 import seedData from './data/seedData.json';
 import { supabase } from './lib/supabase';
-import { readCachedPeriods, writeCachedPeriods } from './lib/indexedDbCache';
+import {
+  clearSyncQueue,
+  enqueueSyncOp,
+  readCachedPeriods,
+  readSyncQueue,
+  writeCachedPeriods,
+} from './lib/indexedDbCache';
 import {
   deleteShiftRemote,
   fetchUserPeriods,
+  flushSyncQueue,
   resetToSeedRemote,
   updatePeriodRatesRemote,
   upsertShiftRemote,
 } from './services/courierSync';
-import type { ComputedShift, PeriodConfig, ShiftInput } from './types/courier';
-import { buildDashboardData, createEmptyShift } from './utils/calculations';
+import type {
+  BenchmarkTargets,
+  ComputedShift,
+  PeriodConfig,
+  ShiftInput,
+} from './types/courier';
+import {
+  buildDashboardData,
+  createEmptyShift,
+  DEFAULT_BENCHMARK_TARGETS,
+} from './utils/calculations';
 import { OverviewView } from './components/OverviewView';
-import { AnalyticsView } from './components/AnalyticsView';
-import { JournalView } from './components/JournalView';
-import { SettingsView } from './components/SettingsView';
-import { ShiftModal } from './components/ShiftModal';
 import { AuthScreen } from './components/AuthScreen';
+
+const AnalyticsView = lazy(() =>
+  import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const JournalView = lazy(() =>
+  import('./components/JournalView').then((m) => ({ default: m.JournalView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const ShiftModal = lazy(() =>
+  import('./components/ShiftModal').then((m) => ({ default: m.ShiftModal }))
+);
+
+dayjs.locale('ru');
 
 type NavTab = 'overview' | 'analytics' | 'journal' | 'settings';
 
 const THEME_KEY = 'courier_pro_theme_v1';
 const OFFLINE_KEY = 'courier_pro_offline_mode_v1';
+const BENCHMARK_TARGETS_KEY = 'courier_pro_benchmark_targets_v1';
 
 const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Обзор и KPI', shortLabel: 'Обзор', icon: LayoutDashboard },
@@ -59,6 +92,11 @@ export function App() {
 
   const [periods, setPeriods] = useState<PeriodConfig[]>(seedData as PeriodConfig[]);
   const [syncing, setSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const flushingRef = useRef(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -70,6 +108,15 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [selectedPeriodId, setSelectedPeriodId] = useState<string | 'all'>('all');
+  const [benchmarkTargets, setBenchmarkTargets] = useState<BenchmarkTargets>(() => {
+    try {
+      const raw = localStorage.getItem(BENCHMARK_TARGETS_KEY);
+      if (raw) return { ...DEFAULT_BENCHMARK_TARGETS, ...JSON.parse(raw) };
+    } catch {
+      // ignore
+    }
+    return DEFAULT_BENCHMARK_TARGETS;
+  });
   const [modalOpen, setModalOpen] = useState(false);
   const [editingShift, setEditingShift] = useState<ShiftInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -104,7 +151,74 @@ export function App() {
     };
   }, []);
 
-  // Load IndexedDB cache first, then sync with Supabase
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  }, []);
+
+  const runFlushQueue = useCallback(
+    async (userId: string, notifyIfProcessed = true) => {
+      if (flushingRef.current) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+      flushingRef.current = true;
+      setSyncing(true);
+      try {
+        const res = await flushSyncQueue(userId);
+        setPendingSyncCount(res.remaining);
+
+        if (Object.keys(res.idReplacements).length > 0) {
+          setPeriods((prev) =>
+            prev.map((p) => ({
+              ...p,
+              shifts: p.shifts.map((s) => res.idReplacements[s.id] ?? s),
+            }))
+          );
+        }
+
+        if (notifyIfProcessed && res.processed > 0) {
+          showToast(`Синхронизировано с облаком: ${res.processed}`);
+        }
+      } finally {
+        flushingRef.current = false;
+        setSyncing(false);
+      }
+    },
+    [showToast]
+  );
+
+  // Track browser online/offline state and auto-flush pending queue
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (user) {
+        void runFlushQueue(user.id, true);
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [user, runFlushQueue]);
+
+  // Periodic background retry when there are pending items and network is online
+  useEffect(() => {
+    if (!user || pendingSyncCount === 0 || !isOnline) return;
+    const timer = window.setInterval(() => {
+      void runFlushQueue(user.id, true);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [user, pendingSyncCount, isOnline, runFlushQueue]);
+
+  // Load IndexedDB cache first, flush offline queue, then sync with Supabase
   useEffect(() => {
     if (!authReady) return;
     const cacheKey = user ? user.id : offlineMode ? 'offline-local' : null;
@@ -119,12 +233,22 @@ export function App() {
       }
 
       if (user) {
+        const queued = await readSyncQueue(user.id);
+        if (!cancelled) setPendingSyncCount(queued.length);
+
         setSyncing(true);
         try {
-          const remote = await fetchUserPeriods(user.id);
-          if (!cancelled) {
-            setPeriods(remote);
-            await writeCachedPeriods(user.id, remote);
+          if (queued.length > 0 && navigator.onLine) {
+            const flushRes = await flushSyncQueue(user.id);
+            if (!cancelled) setPendingSyncCount(flushRes.remaining);
+          }
+
+          if (navigator.onLine) {
+            const remote = await fetchUserPeriods(user.id);
+            if (!cancelled) {
+              setPeriods(remote);
+              await writeCachedPeriods(user.id, remote);
+            }
           }
         } catch (err) {
           console.error('Supabase sync error:', err);
@@ -173,16 +297,69 @@ export function App() {
     else root.classList.remove('dark');
   }, [darkMode]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2600);
+  const handleUpdateBenchmarkTargets = (patch: Partial<BenchmarkTargets>) => {
+    setBenchmarkTargets((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(BENCHMARK_TARGETS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleResetBenchmarkTargets = () => {
+    setBenchmarkTargets(DEFAULT_BENCHMARK_TARGETS);
+    try {
+      localStorage.setItem(
+        BENCHMARK_TARGETS_KEY,
+        JSON.stringify(DEFAULT_BENCHMARK_TARGETS)
+      );
+    } catch {
+      // ignore
+    }
+    showToast('Нормативы сброшены к стандартным');
   };
 
   const dashboardData = useMemo(
-    () => buildDashboardData(periods, selectedPeriodId),
-    [periods, selectedPeriodId]
+    () => buildDashboardData(periods, selectedPeriodId, benchmarkTargets),
+    [periods, selectedPeriodId, benchmarkTargets]
+  );
+
+  const antdThemeConfig = useMemo(
+    () => ({
+      algorithm: darkMode ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+      token: {
+        colorPrimary: darkMode ? '#3b82f6' : '#2563eb',
+        borderRadius: 12,
+        borderRadiusLG: 14,
+        fontFamily:
+          "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        fontSize: 14,
+        fontSizeLG: 14,
+        fontSizeSM: 12,
+        controlHeight: 36,
+        controlHeightLG: 42,
+        colorBgContainer: darkMode ? '#151a25' : '#ffffff',
+        colorBgElevated: darkMode ? '#1c2331' : '#ffffff',
+        colorBorder: darkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)',
+        colorText: darkMode ? '#f1f5f9' : '#0f172a',
+        colorTextSecondary: darkMode ? '#94a3b8' : '#475569',
+      },
+    }),
+    [darkMode]
+  );
+
+  const periodSelectOptions = useMemo(
+    () => [
+      { value: 'all', label: 'Все периоды' },
+      ...periods.map((p) => ({
+        value: p.id,
+        label: p.name,
+      })),
+    ],
+    [periods]
   );
 
   const handleContinueOffline = () => {
@@ -250,23 +427,36 @@ export function App() {
     );
 
     if (user) {
-      try {
-        const synced = await upsertShiftRemote(user.id, saved);
-        setPeriods((prev) =>
-          prev.map((p) => {
-            const filtered = p.shifts.filter(
-              (s) => s.id !== saved.id && s.id !== synced.id
-            );
-            if (p.id === synced.periodId) {
-              return { ...p, shifts: [...filtered, synced] };
-            }
-            return { ...p, shifts: filtered };
-          })
-        );
-        showToast('Смена сохранена в облаке');
-      } catch {
-        showToast('Сохранено локально (ошибка сети)');
+      if (isOnline) {
+        try {
+          const synced = await upsertShiftRemote(user.id, saved);
+          setPeriods((prev) =>
+            prev.map((p) => {
+              const filtered = p.shifts.filter(
+                (s) => s.id !== saved.id && s.id !== synced.id
+              );
+              if (p.id === synced.periodId) {
+                return { ...p, shifts: [...filtered, synced] };
+              }
+              return { ...p, shifts: filtered };
+            })
+          );
+          showToast('Смена сохранена в облаке');
+          return;
+        } catch {
+          // fall through to offline queue
+        }
       }
+
+      const count = await enqueueSyncOp({
+        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        userId: user.id,
+        type: 'upsert_shift',
+        shift: saved,
+        createdAt: Date.now(),
+      });
+      setPendingSyncCount(count);
+      showToast('Офлайн: смена в очереди синхронизации');
     } else {
       showToast('Смена сохранена в IndexedDB');
     }
@@ -282,11 +472,27 @@ export function App() {
     );
 
     if (user) {
-      try {
-        await deleteShiftRemote(user.id, shiftId);
-      } catch {
-        // ignore
+      if (isOnline && !shiftId.startsWith('custom-')) {
+        try {
+          await deleteShiftRemote(user.id, shiftId);
+          showToast('Смена удалена из журнала');
+          return;
+        } catch {
+          // fall through to offline queue
+        }
       }
+
+      const count = await enqueueSyncOp({
+        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        userId: user.id,
+        type: 'delete_shift',
+        shiftId,
+        periodId,
+        createdAt: Date.now(),
+      });
+      setPendingSyncCount(count);
+      showToast('Удаление добавлено в очередь синхронизации');
+      return;
     }
     showToast('Смена удалена из журнала');
   };
@@ -299,11 +505,24 @@ export function App() {
       prev.map((p) => (p.id === periodId ? { ...p, ...patch } : p))
     );
     if (user) {
-      try {
-        await updatePeriodRatesRemote(user.id, periodId, patch);
-      } catch {
-        // ignore
+      if (isOnline) {
+        try {
+          await updatePeriodRatesRemote(user.id, periodId, patch);
+          return;
+        } catch {
+          // fall through to offline queue
+        }
       }
+
+      const count = await enqueueSyncOp({
+        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        userId: user.id,
+        type: 'update_period_rates',
+        periodId,
+        patch,
+        createdAt: Date.now(),
+      });
+      setPendingSyncCount(count);
     }
   };
 
@@ -324,6 +543,8 @@ export function App() {
     if (user) {
       setSyncing(true);
       try {
+        await clearSyncQueue(user.id);
+        setPendingSyncCount(0);
         const fresh = await resetToSeedRemote(user.id);
         setPeriods(fresh);
         setSelectedPeriodId('all');
@@ -350,20 +571,23 @@ export function App() {
 
   if (!user && !offlineMode) {
     return (
-      <MotionConfig reducedMotion="user">
-        <AuthScreen onContinueOffline={handleContinueOffline} />
-      </MotionConfig>
+      <ConfigProvider locale={ruRU} theme={antdThemeConfig}>
+        <MotionConfig reducedMotion="user">
+          <AuthScreen onContinueOffline={handleContinueOffline} />
+        </MotionConfig>
+      </ConfigProvider>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-dvh flex flex-col lg:flex-row bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+    <ConfigProvider locale={ruRU} theme={antdThemeConfig}>
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-dvh flex flex-col lg:flex-row bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3.5 py-5 justify-between z-30">
           <div className="space-y-6">
             <div className="flex items-center gap-2.5 px-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
                 <Truck className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -373,8 +597,34 @@ export function App() {
                 <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-1">
                   {user ? (
                     <>
-                      <Cloud className="w-3 h-3 text-[var(--profit)]" />
-                      <span className="truncate">{syncing ? 'Синхронизация…' : user.email}</span>
+                      <Cloud
+                        className={`w-3 h-3 shrink-0 ${
+                          !isOnline || pendingSyncCount > 0
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--profit)]'
+                        }`}
+                      />
+                      <span
+                        className="truncate cursor-pointer"
+                        onClick={() => {
+                          if (pendingSyncCount > 0 && isOnline) {
+                            void runFlushQueue(user.id, true);
+                          }
+                        }}
+                        title={
+                          pendingSyncCount > 0
+                            ? `Ожидает синхронизации: ${pendingSyncCount}`
+                            : undefined
+                        }
+                      >
+                        {syncing
+                          ? 'Синхронизация…'
+                          : !isOnline
+                          ? `Офлайн${pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}`
+                          : pendingSyncCount > 0
+                          ? `В очереди: ${pendingSyncCount}`
+                          : user.email}
+                      </span>
                     </>
                   ) : (
                     <>
@@ -454,38 +704,42 @@ export function App() {
             </div>
           </div>
 
-          <div className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
-            <button
-              type="button"
+          <div className="space-y-2.5 pt-4 border-t border-[var(--border-subtle)]">
+            <Button
+              type="primary"
+              size="large"
+              block
+              icon={<Plus className="w-4 h-4" />}
               onClick={handleOpenNewShift}
-              className="btn-tactile w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white cursor-pointer"
+              className="!font-semibold !shadow-none"
             >
-              <Plus className="w-4 h-4" />
               Новая смена
-            </button>
+            </Button>
 
             <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
+              <Button
+                size="middle"
                 onClick={toggleTheme}
-                className="btn-tactile flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                icon={
+                  darkMode ? (
+                    <Moon className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  ) : (
+                    <Sun className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  )
+                }
+                className="!font-semibold"
               >
-                {darkMode ? (
-                  <Moon className="w-3.5 h-3.5 text-[var(--accent)]" />
-                ) : (
-                  <Sun className="w-3.5 h-3.5 text-[var(--accent)]" />
-                )}
-                <span>{darkMode ? 'Ночь' : 'День'}</span>
-              </button>
+                {darkMode ? 'Ночь' : 'День'}
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                size="middle"
                 onClick={handleSignOut}
-                className="btn-tactile flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--cost)] cursor-pointer"
+                icon={<LogOut className="w-3.5 h-3.5" />}
+                className="!font-semibold"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Выйти</span>
-              </button>
+                Выйти
+              </Button>
             </div>
           </div>
         </aside>
@@ -493,48 +747,66 @@ export function App() {
         {/* Main Content Area */}
         <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
           {/* Mobile Top Bar */}
-          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-4 py-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center">
-                <Truck className="w-3.5 h-3.5" />
+          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
+                <Truck className="w-4 h-4" />
               </div>
-              <span className="text-sm font-bold tracking-[-0.02em]">
-                КурьерПро
-              </span>
+              <div className="shrink-0">
+                <span className="block text-sm font-bold tracking-[-0.02em] leading-tight whitespace-nowrap">
+                  КурьерПро
+                </span>
+                <span
+                  onClick={() => {
+                    if (user && pendingSyncCount > 0 && isOnline) {
+                      void runFlushQueue(user.id, true);
+                    }
+                  }}
+                  className="block text-[11px] font-medium text-[var(--ink-muted)] leading-tight whitespace-nowrap"
+                >
+                  {user
+                    ? syncing
+                      ? 'Синхронизация…'
+                      : !isOnline
+                      ? `Офлайн${pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}`
+                      : pendingSyncCount > 0
+                      ? `В очереди: ${pendingSyncCount}`
+                      : 'Облако'
+                    : 'Локально'}
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <select
+            <div className="flex items-center gap-1 min-w-0">
+              <Select
+                size="large"
+                variant="borderless"
                 value={selectedPeriodId}
-                onChange={(e) => setSelectedPeriodId(e.target.value)}
+                onChange={(val) => setSelectedPeriodId(val)}
+                options={periodSelectOptions}
+                popupMatchSelectWidth={false}
+                suffix={<ChevronDown className="w-4 h-4 text-[var(--ink-secondary)]" />}
                 aria-label="Выбор периода"
-                className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-recessed)] text-[var(--ink-primary)] border border-[var(--border-subtle)] focus:outline-none"
-              >
-                <option value="all">Все периоды</option>
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                className="header-period-select max-w-[160px]"
+              />
 
-              <button
-                type="button"
+              <Button
+                size="large"
+                type="text"
                 onClick={toggleTheme}
                 aria-label="Переключить тему"
-                className="btn-tactile p-1.5 rounded-lg bg-[var(--bg-recessed)] text-[var(--ink-primary)] cursor-pointer"
-              >
-                {darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-              </button>
+                icon={darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                className="!px-0 !w-10 shrink-0 !border-0"
+              />
 
-              <button
-                type="button"
+              <Button
+                size="large"
+                type="text"
                 onClick={handleSignOut}
                 aria-label="Выйти"
-                className="btn-tactile p-1.5 rounded-lg bg-[var(--bg-recessed)] text-[var(--ink-secondary)] cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+                icon={<LogOut className="w-4 h-4" />}
+                className="!px-0 !w-10 shrink-0 !border-0"
+              />
             </div>
           </header>
 
@@ -548,93 +820,109 @@ export function App() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
               >
-                {activeTab === 'overview' && (
-                  <OverviewView
-                    data={dashboardData}
-                    onNavigate={setActiveTab}
-                    onSelectPeriod={setSelectedPeriodId}
-                    onAddShift={handleOpenNewShift}
-                  />
-                )}
-                {activeTab === 'analytics' && <AnalyticsView data={dashboardData} />}
-                {activeTab === 'journal' && (
-                  <JournalView
-                    shifts={dashboardData.shifts}
-                    onEditShift={handleEditShift}
-                    onDeleteShift={handleDeleteShift}
-                    onAddShift={handleOpenNewShift}
-                  />
-                )}
-                {activeTab === 'settings' && (
-                  <SettingsView
-                    periods={periods}
-                    onUpdatePeriodRates={handleUpdatePeriodRates}
-                    onExportJson={handleExportJson}
-                    onResetToSeed={handleResetToSeed}
-                  />
-                )}
+                <Suspense
+                  fallback={
+                    <div className="py-12 text-center text-sm text-[var(--ink-muted)]">
+                      Загрузка раздела…
+                    </div>
+                  }
+                >
+                  {activeTab === 'overview' && (
+                    <OverviewView
+                      data={dashboardData}
+                      benchmarkTargets={benchmarkTargets}
+                      onUpdateBenchmarkTargets={handleUpdateBenchmarkTargets}
+                      onResetBenchmarkTargets={handleResetBenchmarkTargets}
+                      onNavigate={setActiveTab}
+                      onSelectPeriod={setSelectedPeriodId}
+                      onAddShift={handleOpenNewShift}
+                    />
+                  )}
+                  {activeTab === 'analytics' && <AnalyticsView data={dashboardData} />}
+                  {activeTab === 'journal' && (
+                    <JournalView
+                      shifts={dashboardData.shifts}
+                      onEditShift={handleEditShift}
+                      onDeleteShift={handleDeleteShift}
+                      onAddShift={handleOpenNewShift}
+                    />
+                  )}
+                  {activeTab === 'settings' && (
+                    <SettingsView
+                      periods={periods}
+                      benchmarkTargets={benchmarkTargets}
+                      onUpdateBenchmarkTargets={handleUpdateBenchmarkTargets}
+                      onResetBenchmarkTargets={handleResetBenchmarkTargets}
+                      onUpdatePeriodRates={handleUpdatePeriodRates}
+                      onExportJson={handleExportJson}
+                      onResetToSeed={handleResetToSeed}
+                    />
+                  )}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </main>
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
           {NAV_ITEMS.slice(0, 2).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
-              <button
+              <Button
                 key={item.id}
-                type="button"
+                type="text"
                 onClick={() => setActiveTab(item.id)}
-                className={`btn-tactile flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
-                  isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
+                className={`!h-11 !px-3 !rounded-xl !bg-transparent hover:!bg-transparent focus:!bg-transparent active:!bg-transparent !flex !flex-col !items-center !justify-center !gap-0.5 ${
+                  isActive ? '!text-[var(--accent)]' : '!text-[var(--ink-muted)]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span>{item.shortLabel}</span>
-              </button>
+                <Icon className="w-[22px] h-[22px] shrink-0" />
+                <span className="text-[10px] font-semibold leading-tight">{item.shortLabel}</span>
+              </Button>
             );
           })}
 
-          <button
-            type="button"
+          <Button
+            type="primary"
+            size="large"
             onClick={handleOpenNewShift}
             aria-label="Добавить смену"
-            className="btn-tactile -mt-5 w-12 h-12 rounded-2xl bg-[var(--accent)] text-white flex items-center justify-center shadow-lg cursor-pointer"
-          >
-            <Plus className="w-6 h-6" />
-          </button>
+            icon={<Plus className="w-6 h-6" />}
+            className="!-mt-5 !w-13 !h-13 !rounded-2xl !flex !items-center !justify-center !shadow-lg"
+          />
 
           {NAV_ITEMS.slice(2).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
-              <button
+              <Button
                 key={item.id}
-                type="button"
+                type="text"
                 onClick={() => setActiveTab(item.id)}
-                className={`btn-tactile flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-semibold cursor-pointer ${
-                  isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
+                className={`!h-11 !px-3 !rounded-xl !bg-transparent hover:!bg-transparent focus:!bg-transparent active:!bg-transparent !flex !flex-col !items-center !justify-center !gap-0.5 ${
+                  isActive ? '!text-[var(--accent)]' : '!text-[var(--ink-muted)]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span>{item.shortLabel}</span>
-              </button>
+                <Icon className="w-[22px] h-[22px] shrink-0" />
+                <span className="text-[10px] font-semibold leading-tight">{item.shortLabel}</span>
+              </Button>
             );
           })}
         </nav>
 
         {/* Shift Add/Edit Modal */}
-        <ShiftModal
-          isOpen={modalOpen}
-          initialShift={editingShift}
-          periods={periods}
-          onClose={() => setModalOpen(false)}
-          onSave={handleSaveShift}
-          onDelete={handleDeleteShift}
-        />
+        <Suspense fallback={null}>
+          <ShiftModal
+            isOpen={modalOpen}
+            initialShift={editingShift}
+            periods={periods}
+            onClose={() => setModalOpen(false)}
+            onSave={handleSaveShift}
+            onDelete={handleDeleteShift}
+          />
+        </Suspense>
 
         {/* Toast Notification */}
         <AnimatePresence>
@@ -651,8 +939,9 @@ export function App() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-    </MotionConfig>
+        </div>
+      </MotionConfig>
+    </ConfigProvider>
   );
 }
 

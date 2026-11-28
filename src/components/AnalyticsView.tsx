@@ -1,99 +1,139 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Segmented } from 'antd';
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
+  ReferenceLine,
   Cell,
 } from 'recharts';
+import { Trophy } from 'lucide-react';
 import type { DashboardData } from '../types/courier';
-import { formatDateShort, formatNumber, formatRub } from '../utils/calculations';
+import {
+  formatDateFull,
+  formatDateShort,
+  formatNumber,
+  formatRub,
+} from '../utils/calculations';
 
 interface AnalyticsViewProps {
   data: DashboardData;
 }
 
+type MainChartMode = 'net' | 'kmEfficiency' | 'orders';
+type RangeMode = '14' | 'all';
+
 export function AnalyticsView({ data }: AnalyticsViewProps) {
-  const [chartMode, setChartMode] = useState<'balance' | 'daily'>('balance');
+  const [chartMode, setChartMode] = useState<MainChartMode>('net');
+  const [rangeMode, setRangeMode] = useState<RangeMode>('14');
 
-  const { shifts, summary, incomeSources, expenseProfit, weekdayStats } = data;
+  const { shifts, summary, expenseProfit, weekdayStats } = data;
 
-  const timelineData = shifts.map((s) => ({
-    date: formatDateShort(s.date),
-    totalIncome: Math.round(s.totalIncome),
-    onHand: Math.round(s.onHand),
-    cumulativeBalance: Math.round(s.cumulativeBalance),
-  }));
+  const displayedShifts = useMemo(() => {
+    const list = rangeMode === '14' && shifts.length > 14 ? shifts.slice(-14) : shifts;
+    return list.map((s) => ({
+      date: formatDateShort(s.date),
+      fullDate: formatDateFull(s.date),
+      weekday: s.weekdayShort,
+      netProfitEst: Math.round(s.netProfitEst),
+      totalIncome: Math.round(s.totalIncome),
+      incomePerKm: Number(s.incomePerKm.toFixed(1)),
+      costPerKm: Number(s.costPerKm.toFixed(1)),
+      orders: s.orders,
+      kmPerOrder: Number(s.kmPerOrder.toFixed(1)),
+    }));
+  }, [shifts, rangeMode]);
+
+  const avgNetProfitEst = useMemo(() => {
+    if (displayedShifts.length === 0) return 0;
+    return Math.round(
+      displayedShifts.reduce((acc, s) => acc + s.netProfitEst, 0) /
+        displayedShifts.length
+    );
+  }, [displayedShifts]);
+
+  const topShifts = useMemo(
+    () => [...shifts].sort((a, b) => b.netProfitEst - a.netProfitEst).slice(0, 5),
+    [shifts]
+  );
+
+  const chartSubtitle =
+    chartMode === 'net'
+      ? `Реальная прибыль за смену за вычетом авто и расчётного бензина (пунктир — среднее ${formatRub(avgNetProfitEst)})`
+      : chartMode === 'kmEfficiency'
+      ? 'Сравнение выручки на 1 км пробега (синий) и себестоимости 1 км (коралл)'
+      : 'Количество выполненных заказов за смену и средний пробег на 1 заказ';
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.2]">
-          Дашборд аналитики — {summary.name}
+          Аналитика смен — {summary.name}
         </h1>
         <p className="text-sm text-[var(--ink-secondary)] mt-1">
-          Динамика баланса, структура доходов и рентабельность по дням недели
+          Реальная доходность смен с учётом расчётного топлива, эффективность пробега и лучшие дни
         </p>
       </div>
 
-      {/* Main Balance / Daily Income Chart */}
+      {/* Main Actionable Chart */}
       <section className="panel-surface rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
           <div>
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Динамика дохода и баланса
+              {chartMode === 'net'
+                ? 'Чистая прибыль по сменам (с расч. ГСМ)'
+                : chartMode === 'kmEfficiency'
+                ? 'Эффективность пробега (₽/км)'
+                : 'Нагрузка и пробег на заказ'}
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              {chartMode === 'balance'
-                ? 'Накопительный баланс денег на руках по сменам'
-                : 'Валовый доход и остаток на руках за каждую смену'}
+              {chartSubtitle}
             </p>
           </div>
 
-          <div className="inline-flex p-1 rounded-xl bg-[var(--bg-recessed)] self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setChartMode('balance')}
-              className={`btn-tactile px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                chartMode === 'balance'
-                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              Накопительный баланс
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMode('daily')}
-              className={`btn-tactile px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                chartMode === 'daily'
-                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              По сменам
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented<MainChartMode>
+              size="large"
+              value={chartMode}
+              onChange={(val) => setChartMode(val)}
+              options={[
+                { label: 'Прибыль', value: 'net' },
+                { label: '₽ / км', value: 'kmEfficiency' },
+                { label: 'Заказы', value: 'orders' },
+              ]}
+            />
+            {shifts.length > 14 && (
+              <Segmented<RangeMode>
+                size="large"
+                value={rangeMode}
+                onChange={(val) => setRangeMode(val)}
+                options={[
+                  { label: '14 смен', value: '14' },
+                  { label: 'Все', value: 'all' },
+                ]}
+              />
+            )}
           </div>
         </div>
 
-        <div className="h-[260px] sm:h-[310px] w-full">
+        <div className="h-[260px] sm:h-[300px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            {chartMode === 'balance' ? (
-              <AreaChart data={timelineData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="balanceGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0d7a55" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#0d7a55" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+            {chartMode === 'net' ? (
+              <BarChart
+                data={displayedShifts}
+                margin={{ top: 10, right: 8, left: -10, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle)"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
@@ -101,10 +141,18 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                   tickLine={false}
                 />
                 <YAxis
+                  domain={['auto', 'auto']}
+                  padding={{ top: 12, bottom: 12 }}
                   tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+                />
+                <ReferenceLine y={0} stroke="var(--border-strong)" />
+                <ReferenceLine
+                  y={avgNetProfitEst}
+                  stroke="#2563eb"
+                  strokeDasharray="4 4"
                 />
                 <Tooltip
                   contentStyle={{
@@ -114,123 +162,260 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                     fontSize: '12px',
                     boxShadow: 'var(--shadow-card)',
                   }}
-                  formatter={(val: unknown) => [formatRub(Number(val)), 'Накопительно']}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="cumulativeBalance"
-                  stroke="#0d7a55"
-                  strokeWidth={2}
-                  fill="url(#balanceGrad)"
-                />
-              </AreaChart>
-            ) : (
-              <BarChart data={timelineData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-strong)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    boxShadow: 'var(--shadow-card)',
-                  }}
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload
+                      ? `${payload[0].payload.fullDate} (${payload[0].payload.weekday})`
+                      : ''
+                  }
                   formatter={(val: unknown, name: unknown) => [
                     formatRub(Number(val)),
-                    name === 'totalIncome' ? 'Общий доход' : 'На руках (с АЗС)',
+                    name === 'netProfitEst' ? 'Чистыми (с расч. ГСМ)' : 'Доход',
                   ]}
                 />
-                <Bar dataKey="totalIncome" fill="#e8590c" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="onHand" fill="#0d7a55" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="netProfitEst"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={26}
+                >
+                  {displayedShifts.map((entry, idx) => (
+                    <Cell
+                      key={idx}
+                      fill={entry.netProfitEst >= 0 ? '#059669' : '#e11d48'}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            ) : chartMode === 'kmEfficiency' ? (
+              <LineChart
+                data={displayedShifts}
+                margin={{ top: 10, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={['auto', 'auto']}
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => `${v}₽`}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                    boxShadow: 'var(--shadow-card)',
+                  }}
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload
+                      ? `${payload[0].payload.fullDate} (${payload[0].payload.weekday})`
+                      : ''
+                  }
+                  formatter={(val: unknown, name: unknown) => [
+                    `${Number(val).toFixed(1).replace('.', ',')} ₽/км`,
+                    name === 'incomePerKm' ? 'Доход / км' : 'Себестоимость / км',
+                  ]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="incomePerKm"
+                  stroke="#2563eb"
+                  strokeWidth={2.5}
+                  dot={{ r: 3, fill: '#2563eb' }}
+                  activeDot={{ r: 5 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="costPerKm"
+                  stroke="#e11d48"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  dot={{ r: 2.5, fill: '#e11d48' }}
+                />
+              </LineChart>
+            ) : (
+              <BarChart
+                data={displayedShifts}
+                margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                    boxShadow: 'var(--shadow-card)',
+                  }}
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload
+                      ? `${payload[0].payload.fullDate} (${payload[0].payload.weekday}) · ${payload[0].payload.kmPerOrder} км/зак.`
+                      : ''
+                  }
+                  formatter={(val: unknown) => [`${val} зак.`, 'Выполнено']}
+                />
+                <Bar
+                  dataKey="orders"
+                  fill="#2563eb"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={26}
+                />
               </BarChart>
             )}
           </ResponsiveContainer>
         </div>
       </section>
 
-      {/* Income & Expense Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="panel-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
-          <div className="mb-4">
-            <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Структура доходов
-            </h2>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Базовая оплата заказов и бонусные доплаты
-            </p>
+      {/* Weekday Analysis + Top Shifts */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <section className="lg:col-span-2 panel-surface rounded-2xl p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                Лучшие дни недели
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                Средний валовый доход и прибыль (до АЗС) по дням недели
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#2563eb]" />
+                Доход
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#059669]" />
+                После аренды
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-            <div className="h-[180px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={incomeSources}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={76}
-                    paddingAngle={2}
-                  >
-                    {incomeSources.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} stroke="none" />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-strong)',
-                      borderRadius: '12px',
-                      fontSize: '12px',
-                    }}
-                    formatter={(val: unknown) => formatRub(Number(val))}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {incomeSources.map((item) => (
-                <div key={item.name} className="py-2 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span className="text-[var(--ink-secondary)] truncate">{item.name}</span>
-                  </div>
-                  <div className="text-right shrink-0 tabular-nums-clean">
-                    <span className="font-semibold text-[var(--ink-primary)]">
-                      {formatRub(item.value)}
-                    </span>
-                    <span className="text-[var(--ink-muted)] ml-1.5">
-                      {(item.share * 100).toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="h-[240px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={weekdayStats}
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border-subtle)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="day"
+                  tick={{ fontSize: 12, fill: 'var(--ink-secondary)', fontWeight: 600 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={['auto', 'auto']}
+                  padding={{ top: 10, bottom: 12 }}
+                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
+                />
+                <ReferenceLine y={0} stroke="var(--border-strong)" strokeDasharray="3 3" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                  formatter={(val: unknown, name: unknown) => [
+                    formatRub(Number(val)),
+                    name === 'avgGross' ? 'Средний доход' : 'После аренды',
+                  ]}
+                />
+                <Bar dataKey="avgGross" fill="#2563eb" radius={[6, 6, 0, 0]} maxBarSize={24} />
+                <Bar dataKey="avgEarnings" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={24} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </section>
 
+        {/* Top-5 Best Shifts */}
+        <section className="panel-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                Топ-5 смен
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                По чистой прибыли с расч. ГСМ
+              </p>
+            </div>
+            <Trophy className="w-4 h-4 text-[var(--accent)] shrink-0" />
+          </div>
+
+          <div className="divide-y divide-[var(--border-subtle)] flex-1">
+            {topShifts.map((s, idx) => (
+              <div
+                key={s.id}
+                className="py-2.5 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[var(--ink-muted)] tabular-nums-clean">
+                      #{idx + 1}
+                    </span>
+                    <span className="text-[13px] font-semibold text-[var(--ink-primary)] tabular-nums-clean">
+                      {formatDateFull(s.date)}
+                    </span>
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      {s.weekdayShort}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)] tabular-nums-clean mt-0.5">
+                    {s.orders} зак. · {formatNumber(s.km)} км · {s.incomePerKm.toFixed(1).replace('.', ',')} ₽/км
+                  </div>
+                </div>
+                <div className="text-right shrink-0 tabular-nums-clean">
+                  <div className="text-sm font-bold text-[var(--profit)]">
+                    {formatRub(s.netProfitEst)}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                    выручка {formatRub(s.totalIncome)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Expense Breakdown + Fuel Telemetry */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="panel-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div>
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Распределение выручки
+              Куда уходит выручка
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
               Соотношение чистой прибыли и обязательных затрат
@@ -274,54 +459,6 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
             ))}
           </div>
         </section>
-      </div>
-
-      {/* Weekday Analysis + Fuel Telemetry */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <section className="lg:col-span-2 panel-surface rounded-2xl p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Анализ по дням недели
-            </h2>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Средний валовый доход и заработок за смену (до АЗС)
-            </p>
-          </div>
-
-          <div className="h-[240px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={weekdayStats} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fontSize: 12, fill: 'var(--ink-secondary)', fontWeight: 600 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(v) => `${Math.round(v / 1000)}k`}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-strong)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                  }}
-                  formatter={(val: unknown, name: unknown) => [
-                    formatRub(Number(val)),
-                    name === 'avgGross' ? 'Средний доход' : 'Прибыль / смену',
-                  ]}
-                />
-                <Bar dataKey="avgGross" fill="#e8590c" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="avgEarnings" fill="#0d7a55" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
 
         <section className="panel-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
@@ -333,7 +470,7 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
             </p>
           </div>
 
-          <div className="divide-y divide-[var(--border-subtle)] mt-4">
+          <div className="divide-y divide-[var(--border-subtle)] mt-3">
             <div className="py-3 flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--ink-secondary)]">Средний расход</span>
               <span className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)]">
