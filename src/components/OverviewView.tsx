@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dropdown, InputNumber, Modal, Progress, Table, Tag } from 'antd';
+import { Button, Dropdown, InputNumber, Modal, Progress, Table } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -21,7 +21,7 @@ import type {
   DashboardData,
   PeriodSummary,
 } from '../types/courier';
-import { formatDateFull, formatNumber, formatRub } from '../utils/calculations';
+import { formatDateFull, formatNumber, formatRub, pluralizeRu } from '../utils/calculations';
 import { exportShiftsToCsv, printPeriodReport } from '../utils/exportReport';
 import { AnimatedNumber } from './AnimatedNumber';
 
@@ -185,7 +185,9 @@ export function OverviewView({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1 tabular-nums-clean">
-            {summary.shiftsCount} смен · {formatNumber(summary.totalOrders)} заказов ·{' '}
+            {summary.shiftsCount} {pluralizeRu(summary.shiftsCount, ['смена', 'смены', 'смен'])} ·{' '}
+            {formatNumber(summary.totalOrders)}{' '}
+            {pluralizeRu(summary.totalOrders, ['заказ', 'заказа', 'заказов'])} ·{' '}
             {formatNumber(summary.totalKm)} км
           </p>
         </div>
@@ -230,7 +232,7 @@ export function OverviewView({
             icon={<Plus className="w-4 h-4" />}
             className="!font-semibold !shadow-none"
           >
-            Записать смену
+            Новая смена
           </Button>
         </div>
       </div>
@@ -242,25 +244,25 @@ export function OverviewView({
           <div className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div className="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
               <div className="pr-3 sm:pr-5">
-                <div className="text-[11px] sm:text-xs font-semibold text-[var(--ink-secondary)] leading-snug">
+                <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] leading-snug">
                   На руках (после АЗС)
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 leading-none tabular-nums-clean">
-                  <AnimatedNumber value={summary.moneyOnHand} decimals={2} suffix=" ₽" />
+                  <AnimatedNumber value={summary.moneyOnHand} decimals={0} suffix=" ₽" />
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                <div className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug">
                   Выручка − авто − АЗС
                 </div>
               </div>
 
               <div className="pl-3 sm:pl-5">
-                <div className="text-[11px] sm:text-xs font-semibold text-[var(--ink-secondary)] leading-snug">
+                <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] leading-snug">
                   Чистыми (до АЗС)
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] mt-1.5 leading-none tabular-nums-clean">
                   <AnimatedNumber value={summary.netEarnings} decimals={0} suffix=" ₽" />
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)] mt-1.5 leading-snug">
+                <div className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug">
                   Доход {formatRub(summary.totalIncome)} − авто
                 </div>
               </div>
@@ -388,7 +390,8 @@ export function OverviewView({
               <AnimatedNumber value={summary.avgIncomePerOrder} decimals={0} suffix=" ₽" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              Смена: {formatRub(summary.avgIncomePerShift)} · бонус {summary.bonusSharePct.toFixed(0)}%
+              <span className="whitespace-nowrap">Смена: {formatRub(summary.avgIncomePerShift)}</span> ·{' '}
+              <span className="whitespace-nowrap">бонус {summary.bonusSharePct.toFixed(0)}%</span>
             </div>
           </div>
 
@@ -436,7 +439,7 @@ export function OverviewView({
               Последняя смена
             </span>
             {pulse.latestShift && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
                 {formatDateFull(pulse.latestShift.date)}
               </span>
             )}
@@ -453,7 +456,10 @@ export function OverviewView({
                 {formatRub(pulse.latestShift.onHand)}
               </div>
               <div className="text-xs text-[var(--ink-secondary)] tabular-nums-clean">
-                {pulse.latestShift.orders} зак. · {formatNumber(pulse.latestShift.km)} км · с расч. ГСМ: {formatRub(pulse.latestShift.netProfitEst)}
+                {pulse.latestShift.orders} зак. · {formatNumber(pulse.latestShift.km)} км ·{' '}
+                <span className="whitespace-nowrap">
+                  с расч. ГСМ: {formatRub(pulse.latestShift.netProfitEst)}
+                </span>
               </div>
             </>
           ) : (
@@ -467,7 +473,7 @@ export function OverviewView({
             <span className="text-xs font-semibold text-[var(--ink-muted)] whitespace-nowrap">
               За 7 дней
             </span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean whitespace-nowrap">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean whitespace-nowrap">
               {pulse.recentLabel}
             </span>
           </div>
@@ -487,7 +493,7 @@ export function OverviewView({
                 <CalendarClock className="w-3.5 h-3.5 text-[var(--accent)]" />
                 Прогноз ({forecast.periodName})
               </span>
-              <span className="text-[11px] font-semibold text-[var(--accent)] tabular-nums-clean">
+              <span className="text-xs font-semibold text-[var(--accent)] tabular-nums-clean">
                 {forecast.daysElapsed}/{forecast.totalDays} дн.
               </span>
             </div>
@@ -508,9 +514,9 @@ export function OverviewView({
           <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                Vs прошлый период
+                Темп за смену vs
               </span>
-              <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
+              <span className="text-xs font-medium text-[var(--ink-muted)] truncate">
                 {comparison.previousName}
               </span>
             </div>
@@ -563,12 +569,15 @@ export function OverviewView({
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <Tag
-              color={passedCount === benchmarks.length ? 'success' : 'processing'}
-              className="!m-0 !px-2.5 !py-1 !rounded-lg !font-semibold tabular-nums-clean"
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums-clean ${
+                passedCount === benchmarks.length
+                  ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
+                  : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+              }`}
             >
               Выполнено {passedCount} из {benchmarks.length}
-            </Tag>
+            </span>
             <Button
               size="middle"
               icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
@@ -580,11 +589,15 @@ export function OverviewView({
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {benchmarks.map((item) => (
+        <div className="grid grid-cols-1 md:grid-cols-2">
+          {benchmarks.map((item, idx) => (
             <div
               key={item.id}
-              className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 flex flex-col justify-between gap-3"
+              className={`p-5 sm:p-6 flex flex-col justify-between gap-3 border-[var(--border-subtle)] ${
+                idx < benchmarks.length - 1 ? 'border-b' : ''
+              } ${idx < 2 ? 'md:border-b' : 'md:border-b-0'} ${
+                idx % 2 === 0 ? 'md:border-r' : ''
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -647,7 +660,7 @@ export function OverviewView({
                 railColor="var(--bg-recessed)"
               />
 
-              <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] space-y-0.5">
+              <div className="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)] space-y-0.5">
                 <div>
                   <span className="text-[var(--ink-muted)]">Формула:</span> {item.formula}
                 </div>
@@ -692,7 +705,7 @@ export function OverviewView({
                   <span className="text-sm font-bold text-[var(--ink-primary)]">
                     {ps.name}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean">
                     {ps.shiftsCount} смен
                   </span>
                 </div>
@@ -703,19 +716,19 @@ export function OverviewView({
 
               <div className="grid grid-cols-3 gap-2 pt-0.5">
                 <div>
-                  <div className="text-[11px] text-[var(--ink-muted)]">Доход</div>
+                  <div className="text-xs text-[var(--ink-muted)]">Доход</div>
                   <div className="text-[13px] font-semibold text-[var(--ink-primary)] tabular-nums-clean">
                     {formatRub(ps.totalIncome)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[var(--ink-muted)]">На руках</div>
+                  <div className="text-xs text-[var(--ink-muted)]">На руках</div>
                   <div className="text-[13px] font-bold text-[var(--profit)] tabular-nums-clean">
                     {formatRub(ps.moneyOnHand)}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] text-[var(--ink-muted)]">Заказы / км</div>
+                  <div className="text-xs text-[var(--ink-muted)]">Заказы / км</div>
                   <div className="text-[13px] font-medium text-[var(--ink-secondary)] tabular-nums-clean">
                     {formatNumber(ps.totalOrders)} / {formatNumber(ps.totalKm)}
                   </div>

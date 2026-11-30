@@ -85,13 +85,14 @@ export function JournalView({
       dataIndex: 'date',
       key: 'date',
       fixed: 'left',
-      width: 126,
+      width: 118,
+      sorter: (a, b) => a.date.localeCompare(b.date),
       render: (_: string, shift: ComputedShift) => (
         <div className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="tabular-nums-clean font-semibold text-[var(--ink-primary)] text-[13px]">
             {formatDateFull(shift.date)}
           </span>
-          <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
+          <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
             {shift.weekdayShort}
           </span>
         </div>
@@ -102,7 +103,8 @@ export function JournalView({
       dataIndex: 'km',
       key: 'km',
       align: 'right',
-      width: 80,
+      width: 74,
+      sorter: (a, b) => a.km - b.km,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
           {formatNumber(val)} км
@@ -114,7 +116,8 @@ export function JournalView({
       dataIndex: 'orders',
       key: 'orders',
       align: 'right',
-      width: 58,
+      width: 54,
+      sorter: (a, b) => a.orders - b.orders,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
           {val}
@@ -126,7 +129,7 @@ export function JournalView({
       dataIndex: 'basePay',
       key: 'basePay',
       align: 'right',
-      width: 88,
+      width: 82,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--ink-primary)] whitespace-nowrap text-[13px]">
           {formatRub(val)}
@@ -138,10 +141,10 @@ export function JournalView({
       dataIndex: 'totalBonuses',
       key: 'totalBonuses',
       align: 'right',
-      width: 92,
+      width: 86,
       render: (val: number) =>
         val > 0 ? (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean whitespace-nowrap">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean whitespace-nowrap">
             +{formatRub(val)}
           </span>
         ) : (
@@ -153,7 +156,8 @@ export function JournalView({
       dataIndex: 'totalIncome',
       key: 'totalIncome',
       align: 'right',
-      width: 92,
+      width: 86,
+      sorter: (a, b) => a.totalIncome - b.totalIncome,
       render: (val: number) => (
         <span className="tabular-nums-clean font-bold text-[var(--ink-primary)] whitespace-nowrap text-[13px]">
           {formatRub(val)}
@@ -165,7 +169,7 @@ export function JournalView({
       dataIndex: 'carCost',
       key: 'carCost',
       align: 'right',
-      width: 82,
+      width: 76,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--ink-muted)] whitespace-nowrap text-[13px]">
           {formatRub(val)}
@@ -177,7 +181,7 @@ export function JournalView({
       dataIndex: 'fuelCost',
       key: 'fuelCost',
       align: 'right',
-      width: 84,
+      width: 78,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--cost)] whitespace-nowrap text-[13px]">
           {val > 0 ? `−${formatRub(val)}` : '—'}
@@ -189,7 +193,7 @@ export function JournalView({
       dataIndex: 'onHand',
       key: 'onHand',
       align: 'right',
-      width: 92,
+      width: 88,
       render: (val: number) => (
         <span
           className={`tabular-nums-clean font-bold whitespace-nowrap text-[13px] ${
@@ -205,7 +209,7 @@ export function JournalView({
       dataIndex: 'estFuelCost',
       key: 'estFuelCost',
       align: 'right',
-      width: 90,
+      width: 84,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[var(--ink-secondary)] whitespace-nowrap text-[13px]">
           ~{formatRub(val)}
@@ -217,7 +221,8 @@ export function JournalView({
       dataIndex: 'netProfitEst',
       key: 'netProfitEst',
       align: 'right',
-      width: 108,
+      width: 102,
+      sorter: (a, b) => a.netProfitEst - b.netProfitEst,
       render: (val: number) => (
         <span
           className={`tabular-nums-clean font-bold whitespace-nowrap text-[13px] ${
@@ -233,7 +238,8 @@ export function JournalView({
       dataIndex: 'incomePerKm',
       key: 'incomePerKm',
       align: 'right',
-      width: 72,
+      width: 68,
+      sorter: (a, b) => a.incomePerKm - b.incomePerKm,
       render: (val: number) => (
         <span className="tabular-nums-clean text-[13px] font-semibold text-[var(--ink-secondary)] whitespace-nowrap">
           {val.toFixed(1).replace('.', ',')} ₽
@@ -245,7 +251,7 @@ export function JournalView({
       key: 'actions',
       fixed: 'right',
       align: 'right',
-      width: 76,
+      width: 68,
       render: (_: unknown, shift: ComputedShift) => (
         <div className="inline-flex items-center gap-0.5 whitespace-nowrap">
           <Button
@@ -296,7 +302,7 @@ export function JournalView({
             icon={<Plus className="w-4 h-4" />}
             className="!font-semibold !shadow-none"
           >
-            Добавить смену
+            Новая смена
           </Button>
         </div>
       </div>
@@ -349,13 +355,13 @@ export function JournalView({
       {filteredShifts.length > 0 && (
         <div className="rounded-xl px-4 py-3 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div>
-            <div className="text-[11px] text-[var(--ink-muted)]">Выручка</div>
+            <div className="text-xs text-[var(--ink-muted)]">Выручка</div>
             <div className="text-[13px] font-bold text-[var(--ink-primary)] tabular-nums-clean">
               {formatRub(filteredTotals.totalIncome)}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[var(--ink-muted)]">На руках (факт)</div>
+            <div className="text-xs text-[var(--ink-muted)]">На руках (факт)</div>
             <div
               className={`text-[13px] font-bold tabular-nums-clean ${
                 filteredTotals.onHand >= 0
@@ -367,7 +373,7 @@ export function JournalView({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[var(--ink-muted)]">Чистыми (с ГСМ)</div>
+            <div className="text-xs text-[var(--ink-muted)]">Чистыми (с ГСМ)</div>
             <div
               className={`text-[13px] font-bold tabular-nums-clean ${
                 filteredTotals.netProfitEst >= 0
@@ -379,7 +385,7 @@ export function JournalView({
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[var(--ink-muted)]">АЗС (факт)</div>
+            <div className="text-xs text-[var(--ink-muted)]">АЗС (факт)</div>
             <div className="text-[13px] font-semibold text-[var(--cost)] tabular-nums-clean">
               {filteredTotals.fuelCost > 0
                 ? `−${formatRub(filteredTotals.fuelCost)}`
@@ -387,7 +393,7 @@ export function JournalView({
             </div>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <div className="text-[11px] text-[var(--ink-muted)]">Заказы / Пробег</div>
+            <div className="text-xs text-[var(--ink-muted)]">Заказы / Пробег</div>
             <div className="text-[13px] font-semibold text-[var(--ink-secondary)] tabular-nums-clean">
               {formatNumber(filteredTotals.orders)} зак. · {formatNumber(filteredTotals.km)} км
             </div>
@@ -413,33 +419,34 @@ export function JournalView({
         </div>
       ) : (
         <>
-          {/* Mobile Hairline List */}
-          <div className="md:hidden panel-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+          {/* Mobile Day Cards */}
+          <div className="md:hidden space-y-3">
             {filteredShifts.map((shift) => (
               <div
                 key={shift.id}
                 onClick={() => onEditShift(shift)}
-                className="p-4 space-y-3 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="panel-surface rounded-2xl p-4 space-y-3 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
                   <div className="flex items-center gap-2">
                     <span className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)]">
                       {formatDateFull(shift.date)}
                     </span>
-                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
+                    <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--bg-recessed)] text-[var(--ink-secondary)]">
                       {shift.weekdayShort}
                     </span>
+                    <Pencil className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap justify-end">
                     {shift.totalBonuses > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] tabular-nums-clean">
                         <Award className="w-3 h-3" />
                         +{formatRub(shift.totalBonuses)}
                       </span>
                     )}
                     {shift.fuelCost > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--cost-soft)] text-[var(--cost)] tabular-nums-clean">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--cost-soft)] text-[var(--cost)] tabular-nums-clean">
                         <Fuel className="w-3 h-3" />
                         −{formatRub(shift.fuelCost)}
                       </span>
@@ -447,10 +454,13 @@ export function JournalView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
                   <div>
-                    <div className="text-[11px] text-[var(--ink-muted)]">
-                      Выручка ({shift.orders} зак. · {formatNumber(shift.km)} км)
+                    <div className="text-xs text-[var(--ink-muted)]">
+                      Выручка{' '}
+                      <span className="whitespace-nowrap">
+                        ({shift.orders} зак. · {formatNumber(shift.km)} км)
+                      </span>
                     </div>
                     <div className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)] mt-0.5">
                       {formatRub(shift.totalIncome)}
@@ -458,7 +468,7 @@ export function JournalView({
                   </div>
 
                   <div className="text-right">
-                    <div className="text-[11px] text-[var(--ink-muted)]">
+                    <div className="text-xs text-[var(--ink-muted)]">
                       На руках (факт АЗС)
                     </div>
                     <div
@@ -470,8 +480,8 @@ export function JournalView({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--border-subtle)]">
-                    <div className="text-[11px] text-[var(--ink-muted)]">
+                  <div>
+                    <div className="text-xs text-[var(--ink-muted)]">
                       Расч. бензин (по ср.)
                     </div>
                     <div className="tabular-nums-clean text-xs font-semibold text-[var(--ink-secondary)] mt-0.5">
@@ -479,8 +489,8 @@ export function JournalView({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--border-subtle)] text-right">
-                    <div className="text-[11px] text-[var(--ink-muted)]">
+                  <div className="text-right">
+                    <div className="text-xs text-[var(--ink-muted)]">
                       Чистыми (с расч. ГСМ)
                     </div>
                     <div

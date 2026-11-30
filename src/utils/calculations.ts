@@ -407,11 +407,15 @@ export function buildDashboardData(
     if (targetIdx > 0) {
       const curr = periodSummaries[targetIdx];
       const prev = periodSummaries[targetIdx - 1];
+      const currOnHandPerShift = curr.shiftsCount > 0 ? curr.moneyOnHand / curr.shiftsCount : 0;
+      const prevOnHandPerShift = prev.shiftsCount > 0 ? prev.moneyOnHand / prev.shiftsCount : 0;
+      const currIncomePerShift = curr.shiftsCount > 0 ? curr.totalIncome / curr.shiftsCount : 0;
+      const prevIncomePerShift = prev.shiftsCount > 0 ? prev.totalIncome / prev.shiftsCount : 0;
       comparison = {
         currentName: curr.name,
         previousName: prev.name,
-        moneyOnHand: calcDelta(curr.moneyOnHand, prev.moneyOnHand),
-        totalIncome: calcDelta(curr.totalIncome, prev.totalIncome),
+        moneyOnHand: calcDelta(currOnHandPerShift, prevOnHandPerShift),
+        totalIncome: calcDelta(currIncomePerShift, prevIncomePerShift),
         incomePerKm: calcDelta(curr.incomePerKm, prev.incomePerKm),
         avgIncomePerOrder: calcDelta(curr.avgIncomePerOrder, prev.avgIncomePerOrder),
       };
@@ -533,6 +537,17 @@ export function formatNumber(value: number, decimals = 0): string {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(value);
+}
+
+export function pluralizeRu(
+  count: number,
+  forms: [string, string, string]
+): string {
+  const mod10 = Math.abs(count) % 10;
+  const mod100 = Math.abs(count) % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
+  return forms[2];
 }
 
 export function formatDateShort(dateStr: string): string {

@@ -106,7 +106,7 @@ export function KpiCard({
           </span>
         </div>
         {badge && (
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-recessed)] text-[var(--ink-secondary)] shrink-0">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--bg-recessed)] text-[var(--ink-secondary)] shrink-0">
             {badge}
           </span>
         )}

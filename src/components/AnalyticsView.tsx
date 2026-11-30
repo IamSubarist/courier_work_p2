@@ -14,7 +14,7 @@ import {
   Cell,
 } from 'recharts';
 import { Trophy } from 'lucide-react';
-import type { DashboardData } from '../types/courier';
+import type { ComputedShift, DashboardData } from '../types/courier';
 import {
   formatDateFull,
   formatDateShort,
@@ -24,12 +24,13 @@ import {
 
 interface AnalyticsViewProps {
   data: DashboardData;
+  onEditShift?: (shift: ComputedShift) => void;
 }
 
 type MainChartMode = 'net' | 'kmEfficiency' | 'orders';
 type RangeMode = '14' | 'all';
 
-export function AnalyticsView({ data }: AnalyticsViewProps) {
+export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
   const [chartMode, setChartMode] = useState<MainChartMode>('net');
   const [rangeMode, setRangeMode] = useState<RangeMode>('14');
 
@@ -95,13 +96,26 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
               {chartSubtitle}
             </p>
+            {chartMode === 'kmEfficiency' && (
+              <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-[var(--ink-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb]" />
+                  Доход / км
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e11d48]" />
+                  Себестоимость / км
+                </span>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto">
             <Segmented<MainChartMode>
               size="large"
               value={chartMode}
               onChange={(val) => setChartMode(val)}
+              className="segmented-mobile-block"
               options={[
                 { label: 'Прибыль', value: 'net' },
                 { label: '₽ / км', value: 'kmEfficiency' },
@@ -113,6 +127,7 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                 size="large"
                 value={rangeMode}
                 onChange={(val) => setRangeMode(val)}
+                className="segmented-mobile-block"
                 options={[
                   { label: '14 смен', value: '14' },
                   { label: 'Все', value: 'all' },
@@ -136,14 +151,14 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   domain={['auto', 'auto']}
                   padding={{ top: 12, bottom: 12 }}
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `${Math.round(v / 1000)}k`}
@@ -155,6 +170,7 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                   strokeDasharray="4 4"
                 />
                 <Tooltip
+                  separator=": "
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
@@ -197,18 +213,19 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   domain={['auto', 'auto']}
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `${v}₽`}
                 />
                 <Tooltip
+                  separator=": "
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
@@ -255,16 +272,17 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
+                  separator=": "
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
@@ -333,15 +351,16 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                   tickLine={false}
                 />
                 <YAxis
-                  domain={['auto', 'auto']}
-                  padding={{ top: 10, bottom: 12 }}
-                  tick={{ fontSize: 11, fill: 'var(--ink-muted)' }}
+                  domain={[0, 'auto']}
+                  padding={{ top: 10, bottom: 0 }}
+                  tick={{ fontSize: 12, fill: 'var(--ink-muted)' }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `${Math.round(v / 1000)}k`}
                 />
                 <ReferenceLine y={0} stroke="var(--border-strong)" strokeDasharray="3 3" />
                 <Tooltip
+                  separator=": "
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-strong)',
@@ -376,23 +395,25 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
 
           <div className="divide-y divide-[var(--border-subtle)] flex-1">
             {topShifts.map((s, idx) => (
-              <div
+              <button
                 key={s.id}
-                className="py-2.5 flex items-center justify-between gap-2"
+                type="button"
+                onClick={() => onEditShift?.(s)}
+                className="w-full text-left py-2.5 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between gap-2 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-[var(--ink-muted)] tabular-nums-clean">
+                    <span className="text-xs font-bold text-[var(--ink-muted)] tabular-nums-clean">
                       #{idx + 1}
                     </span>
                     <span className="text-[13px] font-semibold text-[var(--ink-primary)] tabular-nums-clean">
                       {formatDateFull(s.date)}
                     </span>
-                    <span className="text-[11px] text-[var(--ink-muted)]">
+                    <span className="text-xs text-[var(--ink-muted)]">
                       {s.weekdayShort}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[var(--ink-secondary)] tabular-nums-clean mt-0.5">
+                  <div className="text-xs text-[var(--ink-secondary)] tabular-nums-clean mt-0.5">
                     {s.orders} зак. · {formatNumber(s.km)} км · {s.incomePerKm.toFixed(1).replace('.', ',')} ₽/км
                   </div>
                 </div>
@@ -400,11 +421,11 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                   <div className="text-sm font-bold text-[var(--profit)]">
                     {formatRub(s.netProfitEst)}
                   </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                  <div className="text-xs text-[var(--ink-muted)] mt-0.5">
                     выручка {formatRub(s.totalIncome)}
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -452,7 +473,7 @@ export function AnalyticsView({ data }: AnalyticsViewProps) {
                     {formatRub(slice.value)}
                   </span>
                   <span className="text-xs text-[var(--ink-muted)] ml-2">
-                    {(slice.share * 100).toFixed(1)}%
+                    {(slice.share * 100).toFixed(1).replace('.', ',')}%
                   </span>
                 </div>
               </div>

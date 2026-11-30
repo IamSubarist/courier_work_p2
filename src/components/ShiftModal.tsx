@@ -9,13 +9,14 @@ import {
   Select,
 } from 'antd';
 import dayjs from 'dayjs';
-import { Award, Check, Fuel, Trash2 } from 'lucide-react';
+import { Award, Check, Copy, Fuel, Trash2 } from 'lucide-react';
 import type { PeriodConfig, ShiftInput } from '../types/courier';
 import { formatRub, getDefaultCarCost } from '../utils/calculations';
 
 interface ShiftModalProps {
   isOpen: boolean;
   initialShift: ShiftInput | null;
+  lastShift?: ShiftInput | null;
   periods: PeriodConfig[];
   onClose: () => void;
   onSave: (shift: ShiftInput) => void;
@@ -25,6 +26,7 @@ interface ShiftModalProps {
 export function ShiftModal({
   isOpen,
   initialShift,
+  lastShift,
   periods,
   onClose,
   onSave,
@@ -81,13 +83,13 @@ export function ShiftModal({
       {/* Live Preview Strip */}
       <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-[var(--bg-recessed)]/70 border border-[var(--border-subtle)]">
         <div>
-          <div className="text-[11px] text-[var(--ink-muted)]">Общий доход</div>
+          <div className="text-xs text-[var(--ink-muted)]">Общий доход</div>
           <div className="tabular-nums-clean text-sm font-bold text-[var(--ink-primary)]">
             {formatRub(totalIncome)}
           </div>
         </div>
         <div>
-          <div className="text-[11px] text-[var(--ink-muted)]">На руках</div>
+          <div className="text-xs text-[var(--ink-muted)]">На руках</div>
           <div
             className={`tabular-nums-clean text-sm font-bold ${
               onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
@@ -97,7 +99,7 @@ export function ShiftModal({
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[11px] text-[var(--ink-muted)]">Доход / км</div>
+          <div className="text-xs text-[var(--ink-muted)]">Доход / км</div>
           <div className="tabular-nums-clean text-sm font-bold text-[var(--accent)]">
             {incomePerKm.toFixed(1).replace('.', ',')} ₽
           </div>
@@ -183,11 +185,35 @@ export function ShiftModal({
 
       {/* Bonus Toggles */}
       <div>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] mb-2">
-          <Award className="w-3.5 h-3.5 text-[var(--accent)]" />
-          Бонусы за смену
-        </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)]">
+            <Award className="w-3.5 h-3.5 text-[var(--accent)]" />
+            Бонусы за смену
+          </label>
+          {!canDelete && lastShift && (
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  km: lastShift.km,
+                  orders: lastShift.orders,
+                  basePay: lastShift.basePay,
+                  bonus1: lastShift.bonus1,
+                  bonus2: lastShift.bonus2,
+                  extraBonus: lastShift.extraBonus,
+                  extraBonusAmount: lastShift.extraBonusAmount,
+                  carCostOverride: lastShift.carCostOverride,
+                })
+              }
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              Повторить прошлую
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           <Button
             size="large"
             type={form.bonus1 ? 'primary' : 'default'}
@@ -216,7 +242,7 @@ export function ShiftModal({
             ghost={form.extraBonus}
             icon={form.extraBonus ? <Check className="w-4 h-4" /> : undefined}
             onClick={() => setForm({ ...form, extraBonus: !form.extraBonus })}
-            className="!text-xs !font-semibold"
+            className="!text-xs !font-semibold col-span-2 sm:col-span-1"
           >
             Прочий бонус
           </Button>
@@ -247,7 +273,7 @@ export function ShiftModal({
         </div>
         <div className="grid grid-cols-3 gap-2.5">
           <div>
-            <label className="block text-[11px] text-[var(--ink-muted)] mb-1">
+            <label className="block text-xs text-[var(--ink-muted)] mb-1">
               Заправка (₽)
             </label>
             <InputNumber
@@ -261,7 +287,7 @@ export function ShiftModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] text-[var(--ink-muted)] mb-1">
+            <label className="block text-xs text-[var(--ink-muted)] mb-1">
               Литры (л)
             </label>
             <InputNumber
@@ -277,7 +303,7 @@ export function ShiftModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] text-[var(--ink-muted)] mb-1">
+            <label className="block text-xs text-[var(--ink-muted)] mb-1">
               Авто (₽)
             </label>
             <InputNumber
@@ -300,7 +326,7 @@ export function ShiftModal({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between gap-2.5 pt-2">
+      <div className="flex items-center justify-between gap-2.5 pt-3 pb-1">
         {canDelete ? (
           <Button
             size="large"

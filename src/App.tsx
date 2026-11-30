@@ -7,8 +7,10 @@ import 'dayjs/locale/ru';
 import type { User } from '@supabase/supabase-js';
 import {
   LayoutDashboard,
+  Calculator,
   BarChart3,
   NotebookTabs,
+  Car,
   SlidersHorizontal,
   Plus,
   Sun,
@@ -30,6 +32,8 @@ import {
   writeCachedPeriods,
 } from './lib/indexedDbCache';
 import {
+  createPeriodRemote,
+  deletePeriodRemote,
   deleteShiftRemote,
   fetchUserPeriods,
   flushSyncQueue,
@@ -54,6 +58,12 @@ import { AuthScreen } from './components/AuthScreen';
 const AnalyticsView = lazy(() =>
   import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
 );
+const CalculatorView = lazy(() =>
+  import('./components/CalculatorView').then((m) => ({ default: m.CalculatorView }))
+);
+const VehicleView = lazy(() =>
+  import('./components/VehicleView').then((m) => ({ default: m.VehicleView }))
+);
 const JournalView = lazy(() =>
   import('./components/JournalView').then((m) => ({ default: m.JournalView }))
 );
@@ -66,7 +76,7 @@ const ShiftModal = lazy(() =>
 
 dayjs.locale('ru');
 
-type NavTab = 'overview' | 'analytics' | 'journal' | 'settings';
+type NavTab = 'overview' | 'calculator' | 'analytics' | 'journal' | 'vehicle' | 'settings';
 
 const THEME_KEY = 'courier_pro_theme_v1';
 const OFFLINE_KEY = 'courier_pro_offline_mode_v1';
@@ -74,8 +84,10 @@ const BENCHMARK_TARGETS_KEY = 'courier_pro_benchmark_targets_v1';
 
 const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Обзор и KPI', shortLabel: 'Обзор', icon: LayoutDashboard },
+  { id: 'calculator', label: 'Калькулятор минималки', shortLabel: 'Расчёт', icon: Calculator },
   { id: 'analytics', label: 'Дашборд аналитики', shortLabel: 'Графики', icon: BarChart3 },
   { id: 'journal', label: 'Журнал смен', shortLabel: 'Журнал', icon: NotebookTabs },
+  { id: 'vehicle', label: 'Мой транспорт', shortLabel: 'Авто', icon: Car },
   { id: 'settings', label: 'Тарифы и данные', shortLabel: 'Тарифы', icon: SlidersHorizontal },
 ];
 
@@ -295,6 +307,11 @@ export function App() {
     const root = document.documentElement;
     if (darkMode) root.classList.add('dark');
     else root.classList.remove('dark');
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', darkMode ? '#0b0e14' : '#f8f9fb');
+    }
   }, [darkMode]);
 
   const handleUpdateBenchmarkTargets = (patch: Partial<BenchmarkTargets>) => {
@@ -499,7 +516,7 @@ export function App() {
 
   const handleUpdatePeriodRates = async (
     periodId: string,
-    patch: Partial<Pick<PeriodConfig, 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
   ) => {
     setPeriods((prev) =>
       prev.map((p) => (p.id === periodId ? { ...p, ...patch } : p))
@@ -514,16 +531,58 @@ export function App() {
         }
       }
 
-      const count = await enqueueSyncOp({
-        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        userId: user.id,
-        type: 'update_period_rates',
-        periodId,
-        patch,
-        createdAt: Date.now(),
-      });
-      setPendingSyncCount(count);
+      if (patch.name === undefined) {
+        const count = await enqueueSyncOp({
+          id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          userId: user.id,
+          type: 'update_period_rates',
+          periodId,
+          patch,
+          createdAt: Date.now(),
+        });
+        setPendingSyncCount(count);
+      }
     }
+  };
+
+  const handleCreatePeriod = async (input: Omit<PeriodConfig, 'id' | 'shifts'>) => {
+    const tempId = `period-${Date.now()}`;
+    if (user && isOnline) {
+      try {
+        const created = await createPeriodRemote(user.id, { id: tempId, ...input });
+        setPeriods((prev) => [...prev, created]);
+        setSelectedPeriodId(created.id);
+        showToast(`Период «${created.name}» создан`);
+        return;
+      } catch {
+        showToast('Не удалось создать период в облаке');
+        return;
+      }
+    }
+    const localPeriod: PeriodConfig = { id: tempId, ...input, shifts: [] };
+    setPeriods((prev) => [...prev, localPeriod]);
+    setSelectedPeriodId(localPeriod.id);
+    showToast(`Период «${localPeriod.name}» создан`);
+  };
+
+  const handleDeletePeriod = async (periodId: string) => {
+    if (periods.length <= 1) {
+      showToast('Должен остаться хотя бы один период');
+      return;
+    }
+    if (user && isOnline) {
+      try {
+        await deletePeriodRemote(user.id, periodId);
+      } catch {
+        showToast('Не удалось удалить период в облаке');
+        return;
+      }
+    }
+    setPeriods((prev) => prev.filter((p) => p.id !== periodId));
+    if (selectedPeriodId === periodId) {
+      setSelectedPeriodId('all');
+    }
+    showToast('Период удалён');
   };
 
   const handleExportJson = () => {
@@ -537,6 +596,34 @@ export function App() {
     a.click();
     URL.revokeObjectURL(url);
     showToast('Резервная копия выгружена');
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawPeriods = Array.isArray(parsed) ? parsed : parsed?.periods;
+      if (
+        !Array.isArray(rawPeriods) ||
+        rawPeriods.length === 0 ||
+        !rawPeriods.every(
+          (p: unknown) =>
+            typeof p === 'object' &&
+            p !== null &&
+            'id' in p &&
+            'name' in p &&
+            Array.isArray((p as PeriodConfig).shifts)
+        )
+      ) {
+        showToast('Неверный формат файла резервной копии');
+        return;
+      }
+      setPeriods(rawPeriods as PeriodConfig[]);
+      setSelectedPeriodId('all');
+      showToast('Резервная копия восстановлена');
+    } catch {
+      showToast('Не удалось прочитать JSON-файл');
+    }
   };
 
   const handleResetToSeed = async () => {
@@ -594,7 +681,7 @@ export function App() {
                 <div className="text-sm font-bold tracking-[-0.02em] leading-none">
                   КурьерПро
                 </div>
-                <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)] mt-1">
+                <div className="flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)] mt-1">
                   {user ? (
                     <>
                       <Cloud
@@ -670,7 +757,7 @@ export function App() {
             </nav>
 
             <div className="pt-4 border-t border-[var(--border-subtle)] space-y-1.5">
-              <div className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)]">
+              <div className="px-2.5 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)]">
                 Учетный период
               </div>
               <div className="space-y-0.5">
@@ -747,12 +834,12 @@ export function App() {
         {/* Main Content Area */}
         <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
           {/* Mobile Top Bar */}
-          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-3 py-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 shrink-0">
+          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-2.5 py-2 flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
                 <Truck className="w-4 h-4" />
               </div>
-              <div className="shrink-0">
+              <div className="min-w-0">
                 <span className="block text-sm font-bold tracking-[-0.02em] leading-tight whitespace-nowrap">
                   КурьерПро
                 </span>
@@ -762,7 +849,7 @@ export function App() {
                       void runFlushQueue(user.id, true);
                     }
                   }}
-                  className="block text-[11px] font-medium text-[var(--ink-muted)] leading-tight whitespace-nowrap"
+                  className="block text-xs font-medium text-[var(--ink-muted)] leading-tight whitespace-nowrap"
                 >
                   {user
                     ? syncing
@@ -777,7 +864,7 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 min-w-0">
+            <div className="flex items-center gap-0 shrink-0">
               <Select
                 size="large"
                 variant="borderless"
@@ -787,7 +874,37 @@ export function App() {
                 popupMatchSelectWidth={false}
                 suffix={<ChevronDown className="w-4 h-4 text-[var(--ink-secondary)]" />}
                 aria-label="Выбор периода"
-                className="header-period-select max-w-[160px]"
+                className="header-period-select max-w-[110px] sm:max-w-[160px]"
+              />
+
+              <Button
+                size="large"
+                type="text"
+                onClick={() => setActiveTab('vehicle')}
+                aria-label="Мой транспорт"
+                icon={
+                  <Car
+                    className={`w-4 h-4 ${
+                      activeTab === 'vehicle' ? 'text-[var(--accent)]' : ''
+                    }`}
+                  />
+                }
+                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
+              />
+
+              <Button
+                size="large"
+                type="text"
+                onClick={() => setActiveTab('settings')}
+                aria-label="Тарифы и настройки"
+                icon={
+                  <SlidersHorizontal
+                    className={`w-4 h-4 ${
+                      activeTab === 'settings' ? 'text-[var(--accent)]' : ''
+                    }`}
+                  />
+                }
+                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
               />
 
               <Button
@@ -796,16 +913,7 @@ export function App() {
                 onClick={toggleTheme}
                 aria-label="Переключить тему"
                 icon={darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                className="!px-0 !w-10 shrink-0 !border-0"
-              />
-
-              <Button
-                size="large"
-                type="text"
-                onClick={handleSignOut}
-                aria-label="Выйти"
-                icon={<LogOut className="w-4 h-4" />}
-                className="!px-0 !w-10 shrink-0 !border-0"
+                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
               />
             </div>
           </header>
@@ -838,7 +946,18 @@ export function App() {
                       onAddShift={handleOpenNewShift}
                     />
                   )}
-                  {activeTab === 'analytics' && <AnalyticsView data={dashboardData} />}
+                  {activeTab === 'calculator' && (
+                    <CalculatorView
+                      periodOnHand={dashboardData.summary.moneyOnHand}
+                      periodName={dashboardData.summary.name}
+                    />
+                  )}
+                  {activeTab === 'analytics' && (
+                    <AnalyticsView
+                      data={dashboardData}
+                      onEditShift={handleEditShift}
+                    />
+                  )}
                   {activeTab === 'journal' && (
                     <JournalView
                       shifts={dashboardData.shifts}
@@ -847,6 +966,9 @@ export function App() {
                       onAddShift={handleOpenNewShift}
                     />
                   )}
+                  {activeTab === 'vehicle' && (
+                    <VehicleView summary={dashboardData.summary} />
+                  )}
                   {activeTab === 'settings' && (
                     <SettingsView
                       periods={periods}
@@ -854,8 +976,12 @@ export function App() {
                       onUpdateBenchmarkTargets={handleUpdateBenchmarkTargets}
                       onResetBenchmarkTargets={handleResetBenchmarkTargets}
                       onUpdatePeriodRates={handleUpdatePeriodRates}
+                      onCreatePeriod={handleCreatePeriod}
+                      onDeletePeriod={handleDeletePeriod}
                       onExportJson={handleExportJson}
+                      onImportJson={handleImportJson}
                       onResetToSeed={handleResetToSeed}
+                      onSignOut={handleSignOut}
                     />
                   )}
                 </Suspense>
@@ -879,7 +1005,7 @@ export function App() {
                 }`}
               >
                 <Icon className="w-[22px] h-[22px] shrink-0" />
-                <span className="text-[10px] font-semibold leading-tight">{item.shortLabel}</span>
+                <span className="text-xs font-semibold leading-tight">{item.shortLabel}</span>
               </Button>
             );
           })}
@@ -893,7 +1019,7 @@ export function App() {
             className="!-mt-5 !w-13 !h-13 !rounded-2xl !flex !items-center !justify-center !shadow-lg"
           />
 
-          {NAV_ITEMS.slice(2).map((item) => {
+          {NAV_ITEMS.slice(2, 4).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
@@ -906,7 +1032,7 @@ export function App() {
                 }`}
               >
                 <Icon className="w-[22px] h-[22px] shrink-0" />
-                <span className="text-[10px] font-semibold leading-tight">{item.shortLabel}</span>
+                <span className="text-xs font-semibold leading-tight">{item.shortLabel}</span>
               </Button>
             );
           })}
@@ -917,6 +1043,7 @@ export function App() {
           <ShiftModal
             isOpen={modalOpen}
             initialShift={editingShift}
+            lastShift={dashboardData.shifts[dashboardData.shifts.length - 1] ?? null}
             periods={periods}
             onClose={() => setModalOpen(false)}
             onSave={handleSaveShift}

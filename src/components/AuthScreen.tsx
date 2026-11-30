@@ -169,7 +169,7 @@ export function AuthScreen({ onContinueOffline }: AuthScreenProps) {
 
           <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-            <span className="text-[11px] font-medium text-[var(--ink-muted)] uppercase tracking-wider">
+            <span className="text-xs font-medium text-[var(--ink-muted)] uppercase tracking-wider">
               или
             </span>
             <div className="h-px flex-1 bg-[var(--border-subtle)]" />

@@ -204,9 +204,10 @@ export async function deleteShiftRemote(
 export async function updatePeriodRatesRemote(
   userId: string,
   periodId: string,
-  patch: Partial<Pick<PeriodConfig, 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+  patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
 ): Promise<void> {
-  const dbPatch: Record<string, number> = {};
+  const dbPatch: Record<string, string | number> = {};
+  if (patch.name !== undefined) dbPatch.name = patch.name;
   if (patch.bonus1Rate !== undefined) dbPatch.bonus1_rate = patch.bonus1Rate;
   if (patch.bonus2Rate !== undefined) dbPatch.bonus2_rate = patch.bonus2Rate;
   if (patch.depositPerDay !== undefined) dbPatch.deposit_per_day = patch.depositPerDay;
@@ -217,6 +218,56 @@ export async function updatePeriodRatesRemote(
     .eq('id', periodId)
     .eq('user_id', userId);
   if (error) throw error;
+}
+
+export async function createPeriodRemote(
+  userId: string,
+  period: Omit<PeriodConfig, 'shifts'>
+): Promise<PeriodConfig> {
+  const { data, error } = await supabase
+    .from('periods')
+    .insert({
+      user_id: userId,
+      code: period.id,
+      name: period.name,
+      bonus1_rate: period.bonus1Rate,
+      bonus2_rate: period.bonus2Rate,
+      deposit_per_day: period.depositPerDay,
+    })
+    .select()
+    .single<DbPeriodRow>();
+
+  if (error || !data) {
+    throw error ?? new Error('Не удалось создать период');
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    bonus1Rate: Number(data.bonus1_rate),
+    bonus2Rate: Number(data.bonus2_rate),
+    depositPerDay: Number(data.deposit_per_day),
+    shifts: [],
+  };
+}
+
+export async function deletePeriodRemote(
+  userId: string,
+  periodId: string
+): Promise<void> {
+  const { error: sErr } = await supabase
+    .from('shifts')
+    .delete()
+    .eq('period_id', periodId)
+    .eq('user_id', userId);
+  if (sErr) throw sErr;
+
+  const { error: pErr } = await supabase
+    .from('periods')
+    .delete()
+    .eq('id', periodId)
+    .eq('user_id', userId);
+  if (pErr) throw pErr;
 }
 
 export async function resetToSeedRemote(userId: string): Promise<PeriodConfig[]> {
