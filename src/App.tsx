@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { ConfigProvider, theme as antdTheme, Button, Select } from 'antd';
+import { ConfigProvider, theme as antdTheme, Button, Dropdown, Select, type MenuProps } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
 import dayjs from 'dayjs';
 import 'dayjs/locale/ru';
@@ -21,6 +21,7 @@ import {
   Cloud,
   HardDrive,
   ChevronDown,
+  Menu,
 } from 'lucide-react';
 import seedData from './data/seedData.json';
 import { supabase } from './lib/supabase';
@@ -91,6 +92,9 @@ const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof L
   { id: 'settings', label: 'Тарифы и данные', shortLabel: 'Тарифы', icon: SlidersHorizontal },
 ];
 
+const getLatestPeriodId = (list: PeriodConfig[]): string | 'all' =>
+  list[list.length - 1]?.id ?? 'all';
+
 export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -119,7 +123,14 @@ export function App() {
   });
 
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
-  const [selectedPeriodId, setSelectedPeriodId] = useState<string | 'all'>('all');
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string | 'all'>(() =>
+    getLatestPeriodId(seedData as PeriodConfig[])
+  );
+  const hasManualPeriodSelectionRef = useRef(false);
+  const handleSelectPeriod = useCallback((id: string | 'all') => {
+    hasManualPeriodSelectionRef.current = true;
+    setSelectedPeriodId(id);
+  }, []);
   const [benchmarkTargets, setBenchmarkTargets] = useState<BenchmarkTargets>(() => {
     try {
       const raw = localStorage.getItem(BENCHMARK_TARGETS_KEY);
@@ -242,6 +253,9 @@ export function App() {
       const cached = await readCachedPeriods(cacheKey);
       if (!cancelled && cached && cached.length > 0) {
         setPeriods(cached);
+        if (!hasManualPeriodSelectionRef.current) {
+          setSelectedPeriodId(getLatestPeriodId(cached));
+        }
       }
 
       if (user) {
@@ -259,6 +273,9 @@ export function App() {
             const remote = await fetchUserPeriods(user.id);
             if (!cancelled) {
               setPeriods(remote);
+              if (!hasManualPeriodSelectionRef.current) {
+                setSelectedPeriodId(getLatestPeriodId(remote));
+              }
               await writeCachedPeriods(user.id, remote);
             }
           }
@@ -763,7 +780,7 @@ export function App() {
               <div className="space-y-0.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedPeriodId('all')}
+                  onClick={() => handleSelectPeriod('all')}
                   className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     selectedPeriodId === 'all'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -776,7 +793,7 @@ export function App() {
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setSelectedPeriodId(p.id)}
+                    onClick={() => handleSelectPeriod(p.id)}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       selectedPeriodId === p.id
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -834,8 +851,8 @@ export function App() {
         {/* Main Content Area */}
         <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
           {/* Mobile Top Bar */}
-          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-2.5 py-2 flex items-center justify-between gap-1">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <header className="lg:hidden sticky top-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <div className="w-8 h-8 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
                 <Truck className="w-4 h-4" />
               </div>
@@ -849,7 +866,7 @@ export function App() {
                       void runFlushQueue(user.id, true);
                     }
                   }}
-                  className="block text-xs font-medium text-[var(--ink-muted)] leading-tight whitespace-nowrap"
+                  className="block text-[11px] font-medium text-[var(--ink-muted)] leading-tight whitespace-nowrap"
                 >
                   {user
                     ? syncing
@@ -864,57 +881,66 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-0 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
               <Select
-                size="large"
+                size="middle"
                 variant="borderless"
                 value={selectedPeriodId}
-                onChange={(val) => setSelectedPeriodId(val)}
+                onChange={(val) => handleSelectPeriod(val)}
                 options={periodSelectOptions}
                 popupMatchSelectWidth={false}
                 suffix={<ChevronDown className="w-4 h-4 text-[var(--ink-secondary)]" />}
                 aria-label="Выбор периода"
-                className="header-period-select max-w-[110px] sm:max-w-[160px]"
+                className="header-period-select !bg-[var(--bg-recessed)]/80 !rounded-xl min-w-0 max-w-[190px] sm:max-w-[240px]"
               />
 
-              <Button
-                size="large"
-                type="text"
-                onClick={() => setActiveTab('vehicle')}
-                aria-label="Мой транспорт"
-                icon={
-                  <Car
-                    className={`w-4 h-4 ${
-                      activeTab === 'vehicle' ? 'text-[var(--accent)]' : ''
-                    }`}
-                  />
-                }
-                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
-              />
-
-              <Button
-                size="large"
-                type="text"
-                onClick={() => setActiveTab('settings')}
-                aria-label="Тарифы и настройки"
-                icon={
-                  <SlidersHorizontal
-                    className={`w-4 h-4 ${
-                      activeTab === 'settings' ? 'text-[var(--accent)]' : ''
-                    }`}
-                  />
-                }
-                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
-              />
-
-              <Button
-                size="large"
-                type="text"
-                onClick={toggleTheme}
-                aria-label="Переключить тему"
-                icon={darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                className="!px-0 !w-11 !h-11 shrink-0 !border-0"
-              />
+              <Dropdown
+                trigger={['click']}
+                placement="bottomRight"
+                menu={{
+                  items: [
+                    {
+                      key: 'vehicle',
+                      icon: <Car className="w-4 h-4" />,
+                      label: 'Мой транспорт',
+                      onClick: () => setActiveTab('vehicle'),
+                    },
+                    {
+                      key: 'settings',
+                      icon: <SlidersHorizontal className="w-4 h-4" />,
+                      label: 'Тарифы и данные',
+                      onClick: () => setActiveTab('settings'),
+                    },
+                    { type: 'divider' },
+                    {
+                      key: 'theme',
+                      icon: darkMode ? (
+                        <Sun className="w-4 h-4" />
+                      ) : (
+                        <Moon className="w-4 h-4" />
+                      ),
+                      label: darkMode ? 'Светлая тема' : 'Тёмная тема',
+                      onClick: toggleTheme,
+                    },
+                  ] satisfies MenuProps['items'],
+                }}
+              >
+                <Button
+                  size="middle"
+                  type="text"
+                  aria-label="Меню разделов и настроек"
+                  icon={
+                    <Menu
+                      className={`w-[18px] h-[18px] ${
+                        activeTab === 'vehicle' || activeTab === 'settings'
+                          ? 'text-[var(--accent)]'
+                          : ''
+                      }`}
+                    />
+                  }
+                  className="!px-0 !w-9 !h-9 shrink-0 !rounded-xl !bg-[var(--bg-recessed)]/60 !border-0"
+                />
+              </Dropdown>
             </div>
           </header>
 
@@ -942,7 +968,7 @@ export function App() {
                       onUpdateBenchmarkTargets={handleUpdateBenchmarkTargets}
                       onResetBenchmarkTargets={handleResetBenchmarkTargets}
                       onNavigate={setActiveTab}
-                      onSelectPeriod={setSelectedPeriodId}
+                      onSelectPeriod={handleSelectPeriod}
                       onAddShift={handleOpenNewShift}
                     />
                   )}
@@ -991,8 +1017,21 @@ export function App() {
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around">
-          {NAV_ITEMS.slice(0, 2).map((item) => {
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center justify-items-center">
+          {[...NAV_ITEMS.slice(0, 2), null, ...NAV_ITEMS.slice(2, 4)].map((item) => {
+            if (!item) {
+              return (
+                <Button
+                  key="add-shift"
+                  type="primary"
+                  size="large"
+                  onClick={handleOpenNewShift}
+                  aria-label="Добавить смену"
+                  icon={<Plus className="w-6 h-6" />}
+                  className="!-mt-5 !w-13 !h-13 !rounded-2xl !flex !items-center !justify-center !shadow-lg"
+                />
+              );
+            }
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
@@ -1000,34 +1039,7 @@ export function App() {
                 key={item.id}
                 type="text"
                 onClick={() => setActiveTab(item.id)}
-                className={`!h-11 !px-3 !rounded-xl !bg-transparent hover:!bg-transparent focus:!bg-transparent active:!bg-transparent !flex !flex-col !items-center !justify-center !gap-0.5 ${
-                  isActive ? '!text-[var(--accent)]' : '!text-[var(--ink-muted)]'
-                }`}
-              >
-                <Icon className="w-[22px] h-[22px] shrink-0" />
-                <span className="text-xs font-semibold leading-tight">{item.shortLabel}</span>
-              </Button>
-            );
-          })}
-
-          <Button
-            type="primary"
-            size="large"
-            onClick={handleOpenNewShift}
-            aria-label="Добавить смену"
-            icon={<Plus className="w-6 h-6" />}
-            className="!-mt-5 !w-13 !h-13 !rounded-2xl !flex !items-center !justify-center !shadow-lg"
-          />
-
-          {NAV_ITEMS.slice(2, 4).map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <Button
-                key={item.id}
-                type="text"
-                onClick={() => setActiveTab(item.id)}
-                className={`!h-11 !px-3 !rounded-xl !bg-transparent hover:!bg-transparent focus:!bg-transparent active:!bg-transparent !flex !flex-col !items-center !justify-center !gap-0.5 ${
+                className={`!w-full !h-11 !px-1 !rounded-xl !bg-transparent hover:!bg-transparent focus:!bg-transparent active:!bg-transparent !flex !flex-col !items-center !justify-center !gap-0.5 ${
                   isActive ? '!text-[var(--accent)]' : '!text-[var(--ink-muted)]'
                 }`}
               >

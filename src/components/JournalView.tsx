@@ -351,51 +351,57 @@ export function JournalView({
         </div>
       </div>
 
-      {/* Filtered Summary Strip */}
+      {/* Filtered Summary Card */}
       {filteredShifts.length > 0 && (
-        <div className="rounded-xl px-4 py-3 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div>
-            <div className="text-xs text-[var(--ink-muted)]">Выручка</div>
-            <div className="text-[13px] font-bold text-[var(--ink-primary)] tabular-nums-clean">
-              {formatRub(filteredTotals.totalIncome)}
+        <div className="panel-surface rounded-2xl overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[var(--accent-soft)]/30 via-[var(--bg-surface)] to-[var(--profit-soft)]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-[var(--ink-secondary)]">
+                На руках ({filteredShifts.length} смен)
+              </div>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-0.5">
+                <span
+                  className={`text-xl sm:text-2xl font-extrabold tracking-[-0.025em] tabular-nums-clean ${
+                    filteredTotals.onHand >= 0
+                      ? 'text-[var(--profit)]'
+                      : 'text-[var(--cost)]'
+                  }`}
+                >
+                  {formatRub(filteredTotals.onHand)}
+                </span>
+                {Math.abs(filteredTotals.netProfitEst - filteredTotals.onHand) >= 1 && (
+                  <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
+                    с расч. ГСМ: {formatRub(filteredTotals.netProfitEst)}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-          <div>
-            <div className="text-xs text-[var(--ink-muted)]">На руках (факт)</div>
-            <div
-              className={`text-[13px] font-bold tabular-nums-clean ${
-                filteredTotals.onHand >= 0
-                  ? 'text-[var(--profit)]'
-                  : 'text-[var(--cost)]'
-              }`}
-            >
-              {formatRub(filteredTotals.onHand)}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-[var(--ink-muted)]">Чистыми (с ГСМ)</div>
-            <div
-              className={`text-[13px] font-bold tabular-nums-clean ${
-                filteredTotals.netProfitEst >= 0
-                  ? 'text-[var(--profit)]'
-                  : 'text-[var(--cost)]'
-              }`}
-            >
-              {formatRub(filteredTotals.netProfitEst)}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-[var(--ink-muted)]">АЗС (факт)</div>
-            <div className="text-[13px] font-semibold text-[var(--cost)] tabular-nums-clean">
-              {filteredTotals.fuelCost > 0
-                ? `−${formatRub(filteredTotals.fuelCost)}`
-                : '0 ₽'}
-            </div>
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <div className="text-xs text-[var(--ink-muted)]">Заказы / Пробег</div>
-            <div className="text-[13px] font-semibold text-[var(--ink-secondary)] tabular-nums-clean">
+
+            <div className="inline-flex items-center self-start sm:self-auto px-2.5 py-1 rounded-lg bg-[var(--bg-recessed)]/80 border border-[var(--border-subtle)] text-xs font-semibold text-[var(--ink-secondary)] tabular-nums-clean whitespace-nowrap">
               {formatNumber(filteredTotals.orders)} зак. · {formatNumber(filteredTotals.km)} км
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 border-t border-[var(--border-subtle)] bg-[var(--bg-recessed)]/30 divide-x divide-[var(--border-subtle)]">
+            <div className="px-3 sm:px-5 py-2.5">
+              <div className="text-[11px] font-medium text-[var(--ink-muted)]">Выручка</div>
+              <div className="text-[13px] sm:text-sm font-bold text-[var(--ink-primary)] tabular-nums-clean mt-0.5">
+                {formatRub(filteredTotals.totalIncome)}
+              </div>
+            </div>
+            <div className="px-3 sm:px-5 py-2.5">
+              <div className="text-[11px] font-medium text-[var(--ink-muted)]">АЗС</div>
+              <div className="text-[13px] sm:text-sm font-bold text-[var(--cost)] tabular-nums-clean mt-0.5">
+                {filteredTotals.fuelCost > 0
+                  ? `−${formatRub(filteredTotals.fuelCost)}`
+                  : '0 ₽'}
+              </div>
+            </div>
+            <div className="px-3 sm:px-5 py-2.5">
+              <div className="text-[11px] font-medium text-[var(--ink-muted)]">На руках / смена</div>
+              <div className="text-[13px] sm:text-sm font-bold text-[var(--ink-primary)] tabular-nums-clean mt-0.5">
+                {formatRub(filteredTotals.onHand / filteredShifts.length)}
+              </div>
             </div>
           </div>
         </div>

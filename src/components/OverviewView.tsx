@@ -390,8 +390,7 @@ export function OverviewView({
               <AnimatedNumber value={summary.avgIncomePerOrder} decimals={0} suffix=" ₽" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              <span className="whitespace-nowrap">Смена: {formatRub(summary.avgIncomePerShift)}</span> ·{' '}
-              <span className="whitespace-nowrap">бонус {summary.bonusSharePct.toFixed(0)}%</span>
+              Смена: {formatRub(summary.avgIncomePerShift)}
             </div>
           </div>
 
@@ -411,10 +410,7 @@ export function OverviewView({
               <AnimatedNumber value={summary.totalLiters} decimals={1} suffix=" л" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              АЗС: {formatRub(summary.totalFuelCost)}{' '}
-              <span className="whitespace-nowrap">
-                (~{summary.avgFuelPrice.toFixed(2).replace('.', ',')} ₽/л)
-              </span>
+              АЗС: {formatRub(summary.totalFuelCost)}
             </div>
           </div>
 
@@ -435,7 +431,7 @@ export function OverviewView({
         {/* Latest Shift */}
         <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--ink-muted)]">
+            <span className="text-sm font-bold text-[var(--ink-primary)]">
               Последняя смена
             </span>
             {pulse.latestShift && (
@@ -470,7 +466,7 @@ export function OverviewView({
         {/* 7-Day Rolling Pulse */}
         <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--ink-muted)] whitespace-nowrap">
+            <span className="text-sm font-bold text-[var(--ink-primary)] whitespace-nowrap">
               За 7 дней
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean whitespace-nowrap">
@@ -489,8 +485,8 @@ export function OverviewView({
         {forecast && (
           <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--ink-muted)] inline-flex items-center gap-1">
-                <CalendarClock className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span className="text-sm font-bold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
+                <CalendarClock className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 Прогноз ({forecast.periodName})
               </span>
               <span className="text-xs font-semibold text-[var(--accent)] tabular-nums-clean">
@@ -513,7 +509,7 @@ export function OverviewView({
         {comparison && (
           <div className="rounded-2xl p-4 sm:p-5 bg-[var(--bg-recessed)]/65 border border-[var(--border-subtle)] flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--ink-muted)]">
+              <span className="text-sm font-bold text-[var(--ink-primary)]">
                 Темп за смену vs
               </span>
               <span className="text-xs font-medium text-[var(--ink-muted)] truncate">
@@ -557,32 +553,33 @@ export function OverviewView({
         )}
       </section>
 
-      {/* Redesigned Efficiency Benchmarks (4 transparent cards) */}
+      {/* Redesigned Efficiency Benchmarks */}
       <section className="panel-surface rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-[17px] font-bold tracking-[-0.02em] text-[var(--ink-primary)] leading-snug">
               Контрольные нормативы эффективности
             </h2>
-            <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+            <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
               Прозрачный контроль рентабельности пробега и нагрузки на заказ
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
             <span
-              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums-clean ${
+              className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold tabular-nums-clean whitespace-nowrap ${
                 passedCount === benchmarks.length
                   ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
                   : 'bg-[var(--accent-soft)] text-[var(--accent)]'
               }`}
             >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
               Выполнено {passedCount} из {benchmarks.length}
             </span>
             <Button
               size="middle"
               icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
               onClick={() => setTargetsModalOpen(true)}
-              className="!font-semibold"
+              className="!h-9 !px-3.5 !rounded-xl !font-semibold"
             >
               Пороги
             </Button>
