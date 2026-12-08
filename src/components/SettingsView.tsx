@@ -29,7 +29,7 @@ interface SettingsViewProps {
   onResetBenchmarkTargets: () => void;
   onUpdatePeriodRates: (
     periodId: string,
-    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'bonus3Rate' | 'depositPerDay'>>
   ) => void;
   onCreatePeriod: (input: Omit<PeriodConfig, 'id' | 'shifts'>) => void;
   onDeletePeriod: (periodId: string) => void;
@@ -59,6 +59,7 @@ export function SettingsView({
   const [newName, setNewName] = useState('');
   const [newBonus1, setNewBonus1] = useState(1170);
   const [newBonus2, setNewBonus2] = useState(350);
+  const [newBonus3, setNewBonus3] = useState(1800);
   const [newDeposit, setNewDeposit] = useState(200);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function SettingsView({
     setNewName(suggestNextPeriodName(periods));
     setNewBonus1(last?.bonus1Rate ?? 1170);
     setNewBonus2(last?.bonus2Rate ?? 350);
+    setNewBonus3(last?.bonus3Rate ?? 1800);
     setNewDeposit(last?.depositPerDay ?? 200);
     setCreateModalOpen(true);
   };
@@ -80,6 +82,7 @@ export function SettingsView({
       name: trimmed,
       bonus1Rate: newBonus1,
       bonus2Rate: newBonus2,
+      bonus3Rate: newBonus3,
       depositPerDay: newDeposit,
     });
     setCreateModalOpen(false);
@@ -105,7 +108,7 @@ export function SettingsView({
 
   const handleRatesChange = (
     periodId: string,
-    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'bonus3Rate' | 'depositPerDay'>>
   ) => {
     onUpdatePeriodRates(periodId, patch);
     flashSaved();
@@ -353,6 +356,23 @@ export function SettingsView({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                    Фикс. бонус 3 (₽)
+                  </label>
+                  <InputNumber
+                    size="large"
+                    min={0}
+                    step={50}
+                    className="!w-full tabular-nums-clean"
+                    value={period.bonus3Rate ?? 1800}
+                    onChange={(val) =>
+                      handleRatesChange(period.id, {
+                        bonus3Rate: Number(val) || 0,
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
                     Депозит авто / день (₽)
                   </label>
                   <InputNumber
@@ -510,6 +530,19 @@ export function SettingsView({
                 className="!w-full tabular-nums-clean"
                 value={newBonus2}
                 onChange={(val) => setNewBonus2(Number(val) || 0)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+                Фикс. бонус 3 (₽)
+              </label>
+              <InputNumber
+                size="large"
+                min={0}
+                step={50}
+                className="!w-full tabular-nums-clean"
+                value={newBonus3}
+                onChange={(val) => setNewBonus3(Number(val) || 0)}
               />
             </div>
             <div>

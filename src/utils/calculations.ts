@@ -73,8 +73,9 @@ export function computePeriodShifts(
   return sorted.map((shift) => {
     const bonus1Amount = shift.bonus1 ? period.bonus1Rate : 0;
     const bonus2Amount = shift.bonus2 ? period.bonus2Rate : 0;
+    const bonus3Amount = shift.bonus3 ? (period.bonus3Rate ?? 1800) : 0;
     const extraBonusTotal = shift.extraBonus ? shift.extraBonusAmount : 0;
-    const totalBonuses = bonus1Amount + bonus2Amount + extraBonusTotal;
+    const totalBonuses = bonus1Amount + bonus2Amount + bonus3Amount + extraBonusTotal;
     const totalIncome = shift.basePay + totalBonuses;
     const carCost =
       shift.carCostOverride !== null
@@ -106,6 +107,7 @@ export function computePeriodShifts(
       weekdayShort: WEEKDAYS_SHORT[weekdayIndex],
       bonus1Amount,
       bonus2Amount,
+      bonus3Amount,
       extraBonusTotal,
       totalBonuses,
       totalIncome,
@@ -140,11 +142,13 @@ export function summarizeShifts(
   const totalBonuses = shifts.reduce((acc, s) => acc + s.totalBonuses, 0);
   const bonus1Total = shifts.reduce((acc, s) => acc + s.bonus1Amount, 0);
   const bonus2Total = shifts.reduce((acc, s) => acc + s.bonus2Amount, 0);
+  const bonus3Total = shifts.reduce((acc, s) => acc + s.bonus3Amount, 0);
   const extraBonusTotal = shifts.reduce((acc, s) => acc + s.extraBonusTotal, 0);
   const bonus1Count = shifts.filter((s) => s.bonus1).length;
   const bonus2Count = shifts.filter((s) => s.bonus2).length;
+  const bonus3Count = shifts.filter((s) => Boolean(s.bonus3)).length;
   const extraBonusCount = shifts.filter((s) => s.extraBonus).length;
-  const bonusShiftsCount = bonus1Count + bonus2Count;
+  const bonusShiftsCount = bonus1Count + bonus2Count + bonus3Count;
 
   const incomePerKm = totalKm > 0 ? totalIncome / totalKm : 0;
   const costPerKm = totalKm > 0 ? (totalCarCost + totalFuelCost) / totalKm : 0;
@@ -173,9 +177,11 @@ export function summarizeShifts(
     totalBonuses,
     bonus1Total,
     bonus2Total,
+    bonus3Total,
     extraBonusTotal,
     bonus1Count,
     bonus2Count,
+    bonus3Count,
     extraBonusCount,
     bonusShiftsCount,
     incomePerKm,
@@ -244,6 +250,7 @@ export function buildDashboardData(
     basePayTotal +
     summary.bonus1Total +
     summary.bonus2Total +
+    summary.bonus3Total +
     summary.extraBonusTotal;
 
   const incomeSources: IncomeSourceSlice[] = [
@@ -259,6 +266,16 @@ export function buildDashboardData(
       share: incomeSum > 0 ? summary.bonus1Total / incomeSum : 0,
       color: '#059669',
     },
+    ...(summary.bonus3Total > 0
+      ? [
+          {
+            name: 'Бонус 1 800 ₽',
+            value: summary.bonus3Total,
+            share: incomeSum > 0 ? summary.bonus3Total / incomeSum : 0,
+            color: '#8b5cf6',
+          },
+        ]
+      : []),
     {
       name: 'Прочие доп. бонусы',
       value: summary.extraBonusTotal,
@@ -574,6 +591,7 @@ export function createEmptyShift(periodId: string): ShiftInput {
     basePay: 0,
     bonus1: false,
     bonus2: false,
+    bonus3: false,
     extraBonus: false,
     extraBonusAmount: 0,
     carCostOverride: null,

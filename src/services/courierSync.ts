@@ -10,6 +10,7 @@ interface DbPeriodRow {
   name: string;
   bonus1_rate: number;
   bonus2_rate: number;
+  bonus3_rate?: number;
   deposit_per_day: number;
 }
 
@@ -24,6 +25,7 @@ interface DbShiftRow {
   base_pay: number;
   bonus1: boolean;
   bonus2: boolean;
+  bonus3?: boolean;
   extra_bonus: boolean;
   extra_bonus_amount: number;
   car_cost_override: number | null;
@@ -42,6 +44,7 @@ function mapShiftRow(row: DbShiftRow): ShiftInput {
     basePay: Number(row.base_pay),
     bonus1: Boolean(row.bonus1),
     bonus2: Boolean(row.bonus2),
+    bonus3: Boolean(row.bonus3),
     extraBonus: Boolean(row.extra_bonus),
     extraBonusAmount: Number(row.extra_bonus_amount),
     carCostOverride:
@@ -65,6 +68,7 @@ export async function seedInitialUserData(userId: string): Promise<PeriodConfig[
           name: p.name,
           bonus1_rate: p.bonus1Rate,
           bonus2_rate: p.bonus2Rate,
+          bonus3_rate: p.bonus3Rate ?? 1800,
           deposit_per_day: p.depositPerDay,
         },
         { onConflict: 'user_id,code' }
@@ -86,6 +90,7 @@ export async function seedInitialUserData(userId: string): Promise<PeriodConfig[
       base_pay: s.basePay,
       bonus1: s.bonus1,
       bonus2: s.bonus2,
+      bonus3: Boolean(s.bonus3),
       extra_bonus: s.extraBonus,
       extra_bonus_amount: s.extraBonusAmount,
       car_cost_override: s.carCostOverride,
@@ -109,6 +114,7 @@ export async function seedInitialUserData(userId: string): Promise<PeriodConfig[
       name: insertedPeriod.name,
       bonus1Rate: Number(insertedPeriod.bonus1_rate),
       bonus2Rate: Number(insertedPeriod.bonus2_rate),
+      bonus3Rate: Number(insertedPeriod.bonus3_rate ?? 1800),
       depositPerDay: Number(insertedPeriod.deposit_per_day),
       shifts: mappedShifts,
     });
@@ -150,6 +156,7 @@ export async function fetchUserPeriods(userId: string): Promise<PeriodConfig[]> 
     name: p.name,
     bonus1Rate: Number(p.bonus1_rate),
     bonus2Rate: Number(p.bonus2_rate),
+    bonus3Rate: Number(p.bonus3_rate ?? 1800),
     depositPerDay: Number(p.deposit_per_day),
     shifts: shiftsByPeriod.get(p.id) ?? [],
   }));
@@ -171,6 +178,7 @@ export async function upsertShiftRemote(
     base_pay: shift.basePay,
     bonus1: shift.bonus1,
     bonus2: shift.bonus2,
+    bonus3: Boolean(shift.bonus3),
     extra_bonus: shift.extraBonus,
     extra_bonus_amount: shift.extraBonusAmount,
     car_cost_override: shift.carCostOverride,
@@ -204,12 +212,13 @@ export async function deleteShiftRemote(
 export async function updatePeriodRatesRemote(
   userId: string,
   periodId: string,
-  patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+  patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'bonus3Rate' | 'depositPerDay'>>
 ): Promise<void> {
   const dbPatch: Record<string, string | number> = {};
   if (patch.name !== undefined) dbPatch.name = patch.name;
   if (patch.bonus1Rate !== undefined) dbPatch.bonus1_rate = patch.bonus1Rate;
   if (patch.bonus2Rate !== undefined) dbPatch.bonus2_rate = patch.bonus2Rate;
+  if (patch.bonus3Rate !== undefined) dbPatch.bonus3_rate = patch.bonus3Rate;
   if (patch.depositPerDay !== undefined) dbPatch.deposit_per_day = patch.depositPerDay;
 
   const { error } = await supabase
@@ -232,6 +241,7 @@ export async function createPeriodRemote(
       name: period.name,
       bonus1_rate: period.bonus1Rate,
       bonus2_rate: period.bonus2Rate,
+      bonus3_rate: period.bonus3Rate ?? 1800,
       deposit_per_day: period.depositPerDay,
     })
     .select()
@@ -246,6 +256,7 @@ export async function createPeriodRemote(
     name: data.name,
     bonus1Rate: Number(data.bonus1_rate),
     bonus2Rate: Number(data.bonus2_rate),
+    bonus3Rate: Number(data.bonus3_rate ?? 1800),
     depositPerDay: Number(data.deposit_per_day),
     shifts: [],
   };

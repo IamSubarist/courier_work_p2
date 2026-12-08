@@ -26,7 +26,7 @@ export type SyncOperation =
       userId: string;
       type: 'update_period_rates';
       periodId: string;
-      patch: Partial<Pick<PeriodConfig, 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>;
+      patch: Partial<Pick<PeriodConfig, 'bonus1Rate' | 'bonus2Rate' | 'bonus3Rate' | 'depositPerDay'>>;
       createdAt: number;
     };
 

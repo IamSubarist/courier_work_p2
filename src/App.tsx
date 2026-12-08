@@ -439,6 +439,7 @@ export function App() {
       basePay: shift.basePay,
       bonus1: shift.bonus1,
       bonus2: shift.bonus2,
+      bonus3: Boolean(shift.bonus3),
       extraBonus: shift.extraBonus,
       extraBonusAmount: shift.extraBonusAmount,
       carCostOverride: shift.carCostOverride,
@@ -533,7 +534,7 @@ export function App() {
 
   const handleUpdatePeriodRates = async (
     periodId: string,
-    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'depositPerDay'>>
+    patch: Partial<Pick<PeriodConfig, 'name' | 'bonus1Rate' | 'bonus2Rate' | 'bonus3Rate' | 'depositPerDay'>>
   ) => {
     setPeriods((prev) =>
       prev.map((p) => (p.id === periodId ? { ...p, ...patch } : p))

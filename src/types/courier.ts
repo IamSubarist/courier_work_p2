@@ -8,6 +8,7 @@ export interface ShiftInput {
   basePay: number;
   bonus1: boolean;
   bonus2: boolean;
+  bonus3?: boolean;
   extraBonus: boolean;
   extraBonusAmount: number;
   carCostOverride: number | null;
@@ -20,6 +21,7 @@ export interface PeriodConfig {
   name: string;
   bonus1Rate: number;
   bonus2Rate: number;
+  bonus3Rate?: number;
   depositPerDay: number;
   shifts: ShiftInput[];
 }
@@ -29,6 +31,7 @@ export interface ComputedShift extends ShiftInput {
   weekdayShort: string;
   bonus1Amount: number;
   bonus2Amount: number;
+  bonus3Amount: number;
   extraBonusTotal: number;
   totalBonuses: number;
   totalIncome: number; // Общий доход (L)
@@ -104,9 +107,11 @@ export interface PeriodSummary {
   totalBonuses: number;
   bonus1Total: number;
   bonus2Total: number;
+  bonus3Total: number;
   extraBonusTotal: number;
   bonus1Count: number;
   bonus2Count: number;
+  bonus3Count: number;
   extraBonusCount: number;
   bonusShiftsCount: number;
   incomePerKm: number;
