@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Dropdown, InputNumber, Modal, Table, Tooltip } from 'antd';
+import { Button, Dropdown, InputNumber, Modal, Progress, Table } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -15,16 +15,11 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  Fuel,
-  Gauge,
-  Info,
   Plus,
   RotateCcw,
-  Route,
   SlidersHorizontal,
   TrendingDown,
   TrendingUp,
-  Wallet,
 } from 'lucide-react';
 import type {
   BenchmarkTargets,
@@ -682,218 +677,120 @@ export function OverviewView({
         )}
       </section>
 
-      {/* Efficiency Benchmarks */}
+      {/* Redesigned Efficiency Benchmarks */}
       <section className="panel-surface rounded-2xl overflow-hidden">
-        {/* Header with Overall Ring */}
-        <div className="px-5 sm:px-6 py-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Circular Summary Ring */}
-            <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
-              <svg className="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
-                <circle
-                  cx="24"
-                  cy="24"
-                  r="19"
-                  fill="none"
-                  stroke="var(--bg-recessed)"
-                  strokeWidth="4.5"
-                />
-                <circle
-                  cx="24"
-                  cy="24"
-                  r="19"
-                  fill="none"
-                  stroke={passedCount === benchmarks.length ? 'var(--profit)' : 'var(--accent)'}
-                  strokeWidth="4.5"
-                  strokeLinecap="round"
-                  strokeDasharray={2 * Math.PI * 19}
-                  strokeDashoffset={
-                    2 *
-                    Math.PI *
-                    19 *
-                    (1 - (benchmarks.length > 0 ? passedCount / benchmarks.length : 0))
-                  }
-                  className="transition-all duration-500"
-                />
-              </svg>
-              <span className="absolute text-xs font-extrabold tabular-nums-clean text-[var(--ink-primary)]">
-                {passedCount}/{benchmarks.length}
-              </span>
-            </div>
-
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold tracking-[-0.02em] text-[var(--ink-primary)] leading-snug">
-                Контрольные нормативы эффективности
-              </h2>
-              <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] mt-0.5 leading-snug">
-                {passedCount === benchmarks.length
-                  ? 'Все ключевые показатели в целевой зоне'
-                  : `В норме ${passedCount} из ${benchmarks.length} показателей`}
-              </p>
-            </div>
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-[17px] font-bold tracking-[-0.02em] text-[var(--ink-primary)] leading-snug">
+              Контрольные нормативы эффективности
+            </h2>
+            <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
+              Прозрачный контроль рентабельности пробега и нагрузки на заказ
+            </p>
           </div>
-
-          <Button
-            size="middle"
-            icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-            onClick={() => setTargetsModalOpen(true)}
-            className="!h-9 !px-3.5 !rounded-xl !text-xs !font-semibold self-start sm:self-center shrink-0"
-          >
-            Настроить пороги
-          </Button>
+          <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+            <span
+              className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold tabular-nums-clean whitespace-nowrap ${
+                passedCount === benchmarks.length
+                  ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
+                  : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              Выполнено {passedCount} из {benchmarks.length}
+            </span>
+            <Button
+              size="middle"
+              icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+              onClick={() => setTargetsModalOpen(true)}
+              className="!h-9 !px-3.5 !rounded-xl !font-semibold"
+            >
+              Пороги
+            </Button>
+          </div>
         </div>
 
-        {/* 2x2 Visual Arc Grid (flat dividers, no nested boxes) */}
         <div className="grid grid-cols-1 md:grid-cols-2">
-          {benchmarks.map((item, idx) => {
-            const isUpperLimit = item.id === 'cost-km' || item.id === 'km-order';
-            const delta =
-              item.id === 'income-km'
-                ? item.actualValue - benchmarkTargets.minIncomePerKm
-                : item.id === 'cost-km'
-                ? benchmarkTargets.maxCostPerKm - item.actualValue
-                : item.id === 'margin-km'
-                ? item.actualValue - benchmarkTargets.minMarginPerKm
-                : benchmarkTargets.maxKmPerOrder - item.actualValue;
-            const unit = item.id === 'km-order' ? 'км' : '₽/км';
-            const formattedDelta = Math.abs(delta).toFixed(2).replace('.', ',');
-            const progress = Math.max(4, Math.min(100, item.progressPct));
-            const arcRadius = 40;
-            const arcLength = Math.PI * arcRadius;
-            const arcOffset = arcLength * (1 - progress / 100);
-
-            const ItemIcon =
-              item.id === 'income-km'
-                ? TrendingUp
-                : item.id === 'cost-km'
-                ? Fuel
-                : item.id === 'margin-km'
-                ? Wallet
-                : Route;
-
-            return (
-              <div
-                key={item.id}
-                className={`relative p-5 sm:p-6 flex flex-col justify-between gap-4 border-[var(--border-subtle)] ${
-                  idx < benchmarks.length - 1 ? 'border-b' : ''
-                } ${idx < 2 ? 'md:border-b' : 'md:border-b-0'} ${
-                  idx % 2 === 0 ? 'md:border-r' : ''
-                }`}
-              >
-                {/* Top: Icon + Title + Status */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                        item.passed
-                          ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
-                          : 'bg-[var(--cost-soft)] text-[var(--cost)]'
-                      }`}
-                    >
-                      <ItemIcon className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-[var(--ink-primary)] leading-snug">
-                          {item.label}
-                        </span>
-                        <Tooltip title={`Формула: ${item.formula}`}>
-                          <button
-                            type="button"
-                            aria-label={`Формула для ${item.label}`}
-                            className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors shrink-0 cursor-help"
-                          >
-                            <Info className="w-3.5 h-3.5" />
-                          </button>
-                        </Tooltip>
-                      </div>
-                      <div className="text-xs text-[var(--ink-muted)] tabular-nums-clean mt-0.5">
-                        Целевой порог: {item.targetLabel}
-                      </div>
-                    </div>
+          {benchmarks.map((item, idx) => (
+            <div
+              key={item.id}
+              className={`p-5 sm:p-6 flex flex-col justify-between gap-3 border-[var(--border-subtle)] ${
+                idx < benchmarks.length - 1 ? 'border-b' : ''
+              } ${idx < 2 ? 'md:border-b' : 'md:border-b-0'} ${
+                idx % 2 === 0 ? 'md:border-r' : ''
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[var(--ink-primary)] leading-snug">
+                    {item.label}
                   </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
-                      item.passed
-                        ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
-                        : 'bg-[var(--cost-soft)] text-[var(--cost)]'
-                    }`}
-                  >
-                    {item.passed ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : (
-                      <AlertTriangle className="w-3 h-3" />
-                    )}
-                    {item.passed
-                      ? 'В норме'
-                      : isUpperLimit
-                      ? 'Выше порога'
-                      : 'Ниже цели'}
-                  </span>
-                </div>
-
-                {/* Middle: Hero Metric + Semi-Circle Arc Gauge */}
-                <div className="flex items-end justify-between gap-4">
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="tabular-nums-clean text-2xl sm:text-[28px] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] leading-none">
-                      {item.formattedActual}
-                    </div>
-                    <div
-                      className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums-clean ${
-                        item.passed ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
-                      }`}
-                    >
-                      <span>
-                        {item.passed ? 'Запас' : isUpperLimit ? 'Превышение' : 'Отставание'}:
-                      </span>
-                      <span>
-                        {item.passed ? `+${formattedDelta}` : `−${formattedDelta}`} {unit}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Semi-Circular Arc Gauge */}
-                  <div className="relative w-[104px] h-[58px] shrink-0 flex items-end justify-center">
-                    <svg className="w-[104px] h-[58px] overflow-visible" viewBox="0 0 100 56">
-                      <path
-                        d="M 10 50 A 40 40 0 0 1 90 50"
-                        fill="none"
-                        stroke="var(--bg-recessed)"
-                        strokeWidth="8"
-                        strokeLinecap="round"
-                      />
-                      <path
-                        d="M 10 50 A 40 40 0 0 1 90 50"
-                        fill="none"
-                        stroke={item.passed ? 'var(--profit)' : 'var(--cost)'}
-                        strokeWidth="8"
-                        strokeLinecap="round"
-                        strokeDasharray={arcLength}
-                        strokeDashoffset={arcOffset}
-                        className="transition-all duration-500"
-                      />
-                    </svg>
-                    <span
-                      className={`absolute bottom-0.5 text-xs font-extrabold tabular-nums-clean ${
-                        item.passed ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
-                      }`}
-                    >
-                      {Math.round(progress)}%
-                    </span>
+                  <div className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums-clean">
+                    Целевой порог: {item.targetLabel}
                   </div>
                 </div>
+                <span
+                  className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0 ${
+                    item.passed
+                      ? 'bg-[var(--profit-soft)] text-[var(--profit)]'
+                      : 'bg-[var(--cost-soft)] text-[var(--cost)]'
+                  }`}
+                >
+                  {item.passed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                  )}
+                  {item.passed ? 'В норме' : 'Ниже цели'}
+                </span>
+              </div>
 
-                {/* Bottom: Calculation Breakdown */}
-                <div className="pt-2.5 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] tabular-nums-clean">
-                  <span className="truncate">{item.source}</span>
-                  <span className="hidden sm:inline truncate text-[11px] opacity-80">
-                    {item.formula}
-                  </span>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="tabular-nums-clean text-xl font-extrabold tracking-[-0.02em] text-[var(--ink-primary)]">
+                  {item.formattedActual}
+                </span>
+                <span
+                  className={`text-xs font-semibold tabular-nums-clean ${
+                    item.passed ? 'text-[var(--profit)]' : 'text-[var(--cost)]'
+                  }`}
+                >
+                  {(() => {
+                    const delta =
+                      item.id === 'income-km'
+                        ? item.actualValue - benchmarkTargets.minIncomePerKm
+                        : item.id === 'cost-km'
+                        ? benchmarkTargets.maxCostPerKm - item.actualValue
+                        : item.id === 'margin-km'
+                        ? item.actualValue - benchmarkTargets.minMarginPerKm
+                        : benchmarkTargets.maxKmPerOrder - item.actualValue;
+                    const unit = item.id === 'km-order' ? 'км' : '₽/км';
+                    const sign = delta >= 0 ? '+' : '−';
+                    const formatted = Math.abs(delta).toFixed(2).replace('.', ',');
+                    return item.passed
+                      ? `Запас: ${sign}${formatted} ${unit}`
+                      : `Отставание: ${formatted} ${unit}`;
+                  })()}
+                </span>
+              </div>
+
+              <Progress
+                percent={Math.round(Math.max(4, Math.min(100, item.progressPct)))}
+                showInfo={false}
+                size="small"
+                strokeColor={item.passed ? '#059669' : '#e11d48'}
+                railColor="var(--bg-recessed)"
+              />
+
+              <div className="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--ink-secondary)] space-y-0.5">
+                <div>
+                  <span className="text-[var(--ink-muted)]">Формула:</span> {item.formula}
+                </div>
+                <div className="tabular-nums-clean">
+                  <span className="text-[var(--ink-muted)]">Расчёт:</span> {item.source}
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </section>
 
