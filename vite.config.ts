@@ -35,7 +35,7 @@ export default defineConfig({
         name: 'КурьерПро — Учёт смен и аналитика',
         short_name: 'КурьерПро',
         description: 'Учёт доходов, расходов, пробега и чистой прибыли по сменам',
-        theme_color: '#2563eb',
+        theme_color: '#f8f9fb',
         background_color: '#f8f9fb',
         display: 'standalone',
         orientation: 'portrait-primary',

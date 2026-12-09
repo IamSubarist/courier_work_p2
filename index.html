@@ -9,6 +9,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="КурьерПро" />
+    <script>
+      try {
+        var isDark = localStorage.getItem('courier_pro_theme_v1') === 'dark';
+        if (isDark) {
+          document.documentElement.classList.add('dark');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', '#0b0e14');
+        }
+      } catch (e) {}
+    </script>
     <title>КурьерПро — Учет доходов, расходов и аналитика смен</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
