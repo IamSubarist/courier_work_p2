@@ -19,13 +19,13 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { PeriodConfig, ShiftInput } from '../types/courier';
+import type { ComputedShift, PeriodConfig, ShiftInput } from '../types/courier';
 import { formatNumber, formatRub, getDefaultCarCost } from '../utils/calculations';
 
 interface ShiftModalProps {
   isOpen: boolean;
   initialShift: ShiftInput | null;
-  lastShift?: ShiftInput | null;
+  lastShift?: ComputedShift | null;
   periods: PeriodConfig[];
   onClose: () => void;
   onSave: (shift: ShiftInput) => void;
@@ -35,6 +35,7 @@ interface ShiftModalProps {
 export function ShiftModal({
   isOpen,
   initialShift,
+  lastShift,
   periods,
   onClose,
   onSave,
@@ -46,7 +47,12 @@ export function ShiftModal({
   const isMobile = !screens.sm;
 
   useEffect(() => {
-    setForm(initialShift);
+    const isNewShift = initialShift?.id.startsWith('custom-') ?? false;
+    setForm(
+      initialShift && isNewShift && lastShift
+        ? { ...initialShift, carCostOverride: lastShift.carCost }
+        : initialShift
+    );
     setExpensesOpen(
       Boolean(
         initialShift &&
@@ -55,7 +61,7 @@ export function ShiftModal({
             initialShift.carCostOverride !== null)
       )
     );
-  }, [initialShift]);
+  }, [initialShift, lastShift]);
 
   if (!form) return null;
 

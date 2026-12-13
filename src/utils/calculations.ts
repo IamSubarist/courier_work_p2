@@ -244,6 +244,7 @@ export function buildDashboardData(
       : periods.find((p) => p.id === selectedPeriodId)?.name ?? 'Период';
 
   const summary = summarizeShifts(selectedPeriodId, activeName, activeShifts);
+  const allSummary = summarizeShifts('all', 'Все периоды', globalShifts);
 
   const basePayTotal = activeShifts.reduce((acc, s) => acc + s.basePay, 0);
   const incomeSum =
@@ -530,6 +531,7 @@ export function buildDashboardData(
   return {
     shifts: activeShifts,
     summary,
+    allSummary,
     periodSummaries,
     incomeSources,
     expenseProfit,

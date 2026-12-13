@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, InputNumber, Modal, Popconfirm, Progress, Select } from 'antd';
 import {
+  Badge,
+  Button,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Popover,
+  Progress,
+  Select,
+} from 'antd';
+import {
+  Bell,
   Fuel,
   Gauge,
   Pencil,
@@ -29,6 +40,10 @@ export interface VehicleProfile {
   fuelType: 'АИ-92' | 'АИ-95' | 'АИ-98' | 'Метан / Пропан';
   colorHex: string;
   initialOdometer: number;
+  odometerLastConfirmedAt?: string | null;
+  odometerLastConfirmedValue?: number | null;
+  odometerLastConfirmedTotalKm?: number | null;
+  odometerLastPromptAt?: string | null;
   serviceIntervalKm: number;
   lastServiceOdometer: number;
   records: MaintenanceRecord[];
@@ -51,6 +66,10 @@ const DEFAULT_VEHICLE: VehicleProfile = {
   fuelType: 'АИ-92',
   colorHex: '#94a3b8',
   initialOdometer: 64200,
+  odometerLastConfirmedAt: null,
+  odometerLastConfirmedValue: null,
+  odometerLastConfirmedTotalKm: null,
+  odometerLastPromptAt: null,
   serviceIntervalKm: 10000,
   lastServiceOdometer: 62000,
   records: [
@@ -340,9 +359,17 @@ function LadaGrantaProfileSvg({
 
 interface VehicleViewProps {
   summary: PeriodSummary;
+  allSummary: PeriodSummary;
 }
 
-export function VehicleView({ summary }: VehicleViewProps) {
+const ODOMETER_REMINDER_DAYS = 7;
+
+function daysSince(timestamp?: string | null): number {
+  if (!timestamp) return Number.POSITIVE_INFINITY;
+  return Math.floor((Date.now() - new Date(timestamp).getTime()) / 86400000);
+}
+
+export function VehicleView({ summary, allSummary }: VehicleViewProps) {
   const [vehicle, setVehicle] = useState<VehicleProfile>(() => {
     try {
       const raw = localStorage.getItem(VEHICLE_STORAGE_KEY);
@@ -361,6 +388,9 @@ export function VehicleView({ summary }: VehicleViewProps) {
   const [srvMileage, setSrvMileage] = useState<number>(0);
   const [srvCost, setSrvCost] = useState<number>(0);
   const [srvDate, setSrvDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [odometerModalOpen, setOdometerModalOpen] = useState(false);
+  const [odometerNotificationsOpen, setOdometerNotificationsOpen] = useState(false);
+  const [odometerDraft, setOdometerDraft] = useState(0);
 
   useEffect(() => {
     try {
@@ -370,7 +400,20 @@ export function VehicleView({ summary }: VehicleViewProps) {
     }
   }, [vehicle]);
 
-  const currentOdometer = Math.round(vehicle.initialOdometer + summary.totalKm);
+  const odometerBaseKm = vehicle.odometerLastConfirmedTotalKm ?? 0;
+  const currentOdometer = Math.round(
+    vehicle.odometerLastConfirmedValue !== null &&
+      vehicle.odometerLastConfirmedValue !== undefined
+      ? vehicle.odometerLastConfirmedValue + allSummary.totalKm - odometerBaseKm
+      : vehicle.initialOdometer + allSummary.totalKm
+  );
+  const odometerReminderDue =
+    !vehicle.odometerLastConfirmedAt ||
+    daysSince(vehicle.odometerLastConfirmedAt) >= ODOMETER_REMINDER_DAYS;
+  const shouldAutoPrompt =
+    odometerReminderDue &&
+    (!vehicle.odometerLastPromptAt ||
+      daysSince(vehicle.odometerLastPromptAt) >= ODOMETER_REMINDER_DAYS);
   const kmSinceService = Math.max(0, currentOdometer - vehicle.lastServiceOdometer);
   const kmUntilService = vehicle.serviceIntervalKm - kmSinceService;
   const serviceProgressPct =
@@ -378,6 +421,14 @@ export function VehicleView({ summary }: VehicleViewProps) {
       ? Math.min(100, Math.round((kmSinceService / vehicle.serviceIntervalKm) * 100))
       : 0;
   const serviceOverdue = kmUntilService < 0;
+
+  useEffect(() => {
+    if (!shouldAutoPrompt) return;
+    const now = new Date().toISOString();
+    setVehicle((prev) => ({ ...prev, odometerLastPromptAt: now }));
+    setOdometerDraft(currentOdometer);
+    setOdometerModalOpen(true);
+  }, [shouldAutoPrompt, currentOdometer]);
 
   const openEditModal = () => {
     setDraft(vehicle);
@@ -399,6 +450,73 @@ export function VehicleView({ summary }: VehicleViewProps) {
     setSrvDate(new Date().toISOString().slice(0, 10));
     setServiceModalOpen(true);
   };
+
+  const openOdometerModal = () => {
+    setOdometerDraft(currentOdometer);
+    setOdometerNotificationsOpen(false);
+    setOdometerModalOpen(true);
+  };
+
+  const handleConfirmOdometer = () => {
+    const now = new Date().toISOString();
+    setVehicle((prev) => ({
+      ...prev,
+      odometerLastConfirmedAt: now,
+      odometerLastConfirmedValue: Math.max(0, Math.round(odometerDraft)),
+      odometerLastConfirmedTotalKm: allSummary.totalKm,
+      odometerLastPromptAt: now,
+    }));
+    setOdometerModalOpen(false);
+  };
+
+  const notificationContent = (
+    <div className="w-[min(320px,calc(100vw-40px))] space-y-3">
+      <div>
+        <div className="text-sm font-bold text-[var(--ink-primary)]">Уведомления</div>
+        <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+          Контроль автомобиля и пробега
+        </div>
+      </div>
+
+      {odometerReminderDue ? (
+        <div className="rounded-xl bg-[var(--accent-soft)] p-3">
+          <div className="text-sm font-semibold text-[var(--ink-primary)]">
+            Пора уточнить одометр
+          </div>
+          <div className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+            Введите общий пробег машины. Так расчёт текущего одометра останется точным
+            между периодами.
+          </div>
+          <Button
+            type="link"
+            size="small"
+            onClick={openOdometerModal}
+            className="!px-0 !mt-2 !font-semibold"
+          >
+            Уточнить пробег
+          </Button>
+        </div>
+      ) : (
+        <div className="rounded-xl bg-[var(--bg-recessed)] p-3">
+          <div className="text-xs text-[var(--profit)]">Новых уведомлений нет</div>
+          {vehicle.odometerLastConfirmedAt && (
+            <div className="text-xs text-[var(--ink-muted)] mt-1">
+              Последняя проверка:{' '}
+              {formatDateFull(vehicle.odometerLastConfirmedAt.slice(0, 10))}
+            </div>
+          )}
+          <Button
+            type="link"
+            size="small"
+            onClick={openOdometerModal}
+            className="!px-0 !mt-2 !font-semibold"
+          >
+            Скорректировать пробег
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 
   const handleAddServiceRecord = () => {
     const trimmed = srvTitle.trim();
@@ -441,14 +559,34 @@ export function VehicleView({ summary }: VehicleViewProps) {
           </p>
         </div>
 
-        <Button
-          size="large"
-          icon={<Pencil className="w-4 h-4" />}
-          onClick={openEditModal}
-          className="!font-semibold shrink-0"
-        >
-          Настроить авто
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Popover
+            open={odometerNotificationsOpen}
+            onOpenChange={setOdometerNotificationsOpen}
+            trigger="click"
+            placement="bottomRight"
+            content={notificationContent}
+          >
+            <Badge dot={odometerReminderDue} offset={[-4, 4]}>
+              <Button
+                size="large"
+                icon={<Bell className="w-4 h-4" />}
+                aria-label="Уведомления"
+                className="!font-semibold"
+              >
+                Уведомления
+              </Button>
+            </Badge>
+          </Popover>
+          <Button
+            size="large"
+            icon={<Pencil className="w-4 h-4" />}
+            onClick={openEditModal}
+            className="!font-semibold"
+          >
+            Настроить авто
+          </Button>
+        </div>
       </div>
 
       {/* Hero Car Showcase Card */}
@@ -523,7 +661,7 @@ export function VehicleView({ summary }: VehicleViewProps) {
               {formatNumber(currentOdometer)} км
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              +{formatNumber(summary.totalKm)} км в работе
+              +{formatNumber(allSummary.totalKm)} км за все периоды
             </div>
           </div>
 
@@ -694,6 +832,50 @@ export function VehicleView({ summary }: VehicleViewProps) {
       </div>
 
       {/* Edit Vehicle Modal */}
+      <Modal
+        open={odometerModalOpen}
+        onCancel={() => setOdometerModalOpen(false)}
+        title="Уточнить текущий одометр"
+        footer={[
+          <Button key="later" size="large" onClick={() => setOdometerModalOpen(false)}>
+            Позже
+          </Button>,
+          <Button
+            key="save"
+            type="primary"
+            size="large"
+            onClick={handleConfirmOdometer}
+            className="!font-semibold !shadow-none"
+          >
+            Сохранить пробег
+          </Button>,
+        ]}
+      >
+        <div className="space-y-4 py-2">
+          <div className="rounded-xl bg-[var(--accent-soft)] p-3 text-sm text-[var(--ink-secondary)] leading-relaxed">
+            Введите показание одометра машины сейчас. После этого приложение будет
+            добавлять новые рабочие километры к этому значению.
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
+              Общий пробег на одометре (км)
+            </label>
+            <InputNumber
+              size="large"
+              min={0}
+              step={100}
+              autoFocus
+              className="!w-full tabular-nums-clean"
+              value={odometerDraft}
+              onChange={(val) => setOdometerDraft(Math.max(0, Number(val) || 0))}
+            />
+          </div>
+          <div className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
+            Расчётное значение сейчас: {formatNumber(currentOdometer)} км
+          </div>
+        </div>
+      </Modal>
+
       <Modal
         open={editModalOpen}
         onCancel={() => setEditModalOpen(false)}

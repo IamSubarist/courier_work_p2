@@ -165,6 +165,7 @@ export interface QuickPulse {
 export interface DashboardData {
   shifts: ComputedShift[];
   summary: PeriodSummary;
+  allSummary: PeriodSummary;
   periodSummaries: PeriodSummary[];
   incomeSources: IncomeSourceSlice[];
   expenseProfit: ExpenseProfitSlice[];

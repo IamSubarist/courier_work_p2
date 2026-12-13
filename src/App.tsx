@@ -994,7 +994,10 @@ export function App() {
                     />
                   )}
                   {activeTab === 'vehicle' && (
-                    <VehicleView summary={dashboardData.summary} />
+                    <VehicleView
+                      summary={dashboardData.summary}
+                      allSummary={dashboardData.allSummary}
+                    />
                   )}
                   {activeTab === 'settings' && (
                     <SettingsView

@@ -237,7 +237,7 @@ export function JournalView({
               <div
                 key={shift.id}
                 onClick={() => onEditShift(shift)}
-                className="panel-surface rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:bg-[var(--bg-hover)]/45 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="panel-surface md:h-full rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:bg-[var(--bg-hover)]/45 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <div className="space-y-3.5">
                   {/* Card Header */}
@@ -371,8 +371,8 @@ export function JournalView({
                     </span>
                   </div>
 
-                  {shift.fuelCost > 0 && shift.fuelLiters > 0 && (
-                    <div className="text-[11px] text-[var(--ink-muted)] flex flex-wrap items-center gap-x-2">
+                  {shift.fuelCost > 0 && shift.fuelLiters > 0 ? (
+                    <div className="text-[11px] leading-4 text-[var(--ink-muted)] flex items-center gap-x-2 whitespace-nowrap overflow-hidden md:h-4">
                       <span>АЗС: {formatNumber(shift.fuelLiters, 1)} л</span>
                       {shift.fuelPricePerLiter !== null && (
                         <span>· {formatNumber(shift.fuelPricePerLiter, 2)} ₽/л</span>
@@ -380,6 +380,10 @@ export function JournalView({
                       {shift.consumptionPer100 !== null && (
                         <span>· {formatNumber(shift.consumptionPer100, 1)} л/100</span>
                       )}
+                    </div>
+                  ) : (
+                    <div className="hidden h-4 items-center text-[11px] leading-4 md:flex" aria-hidden="true">
+                      &nbsp;
                     </div>
                   )}
                 </div>
