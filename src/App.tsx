@@ -327,7 +327,7 @@ export function App() {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', darkMode ? '#0b0e14' : '#f8f9fb');
+      metaTheme.setAttribute('content', darkMode ? '#151a25' : '#ffffff');
     }
   }, [darkMode]);
 
@@ -1021,7 +1021,7 @@ export function App() {
         </div>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 items-center justify-items-center">
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] px-2 pt-2 pb-2 grid grid-cols-5 items-center justify-items-center">
           {[...NAV_ITEMS.slice(0, 2), null, ...NAV_ITEMS.slice(2, 4)].map((item) => {
             if (!item) {
               return (
