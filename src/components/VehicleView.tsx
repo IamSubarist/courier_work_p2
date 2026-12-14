@@ -680,7 +680,7 @@ export function VehicleView({ summary, allSummary }: VehicleViewProps) {
 
           <div className="p-4 sm:px-6 border-r border-[var(--border-subtle)]">
             <div className="text-xs font-medium text-[var(--ink-muted)]">
-              Потрачено на АЗС
+              Потрачено на топливо
             </div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--cost)] mt-1 tabular-nums-clean">
               {formatRub(summary.totalFuelCost)}
@@ -698,7 +698,7 @@ export function VehicleView({ summary, allSummary }: VehicleViewProps) {
               {summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              Аренда + АЗС за период
+              Аренда + топливо за период
             </div>
           </div>
         </div>

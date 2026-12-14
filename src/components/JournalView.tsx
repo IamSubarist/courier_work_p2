@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button, Empty, Input, Segmented } from 'antd';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   Fuel,
@@ -8,6 +9,7 @@ import {
   ArrowUpDown,
   Plus,
   FileSpreadsheet,
+  ChevronDown,
 } from 'lucide-react';
 import type { ComputedShift } from '../types/courier';
 import { formatDateFull, formatNumber, formatRub } from '../utils/calculations';
@@ -30,6 +32,7 @@ export function JournalView({
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [sortDesc, setSortDesc] = useState(true);
+  const [expandedShiftId, setExpandedShiftId] = useState<string | null>(null);
 
   const filteredShifts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -84,7 +87,7 @@ export function JournalView({
             Журнал смен
           </h1>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Ежедневный учет заказов, пробега, заправок и чистой прибыли с учетом расчетного топлива
+            Ежедневный учёт заказов, пробега, топлива и остатка: факт отдельно, оценка отдельно
           </p>
         </div>
 
@@ -132,7 +135,7 @@ export function JournalView({
             options={[
               { label: 'Все', value: 'all' },
               { label: 'С бонусом', value: 'bonus' },
-              { label: 'С АЗС', value: 'fuel' },
+              { label: 'С топливом', value: 'fuel' },
             ]}
           />
         </div>
@@ -159,7 +162,7 @@ export function JournalView({
           <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[var(--accent-soft)]/30 via-[var(--bg-surface)] to-[var(--profit-soft)]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold text-[var(--ink-secondary)]">
-                На руках ({filteredShifts.length} смен)
+                Осталось после топлива ({filteredShifts.length} смен)
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-0.5">
                 <span
@@ -173,7 +176,7 @@ export function JournalView({
                 </span>
                 {Math.abs(filteredTotals.netProfitEst - filteredTotals.onHand) >= 1 && (
                   <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
-                    с расч. ГСМ: {formatRub(filteredTotals.netProfitEst)}
+                    оценка после среднего топлива: {formatRub(filteredTotals.netProfitEst)}
                   </span>
                 )}
               </div>
@@ -192,15 +195,15 @@ export function JournalView({
               </div>
             </div>
             <div className="px-3 sm:px-5 py-2.5">
-              <div className="text-[11px] font-medium text-[var(--ink-muted)]">АЗС</div>
-              <div className="text-[13px] sm:text-sm font-bold text-[var(--cost)] tabular-nums-clean mt-0.5">
+              <div className="text-[11px] font-medium text-[var(--ink-muted)]">Фактическое топливо</div>
+              <div className="text-[13px] sm:text-sm font-bold text-[var(--fuel)] tabular-nums-clean mt-0.5">
                 {filteredTotals.fuelCost > 0
                   ? `−${formatRub(filteredTotals.fuelCost)}`
                   : '0 ₽'}
               </div>
             </div>
             <div className="px-3 sm:px-5 py-2.5">
-              <div className="text-[11px] font-medium text-[var(--ink-muted)]">На руках / смена</div>
+              <div className="text-[11px] font-medium text-[var(--ink-muted)]">Осталось / смена</div>
               <div className="text-[13px] sm:text-sm font-bold text-[var(--ink-primary)] tabular-nums-clean mt-0.5">
                 {formatRub(filteredTotals.onHand / filteredShifts.length)}
               </div>
@@ -237,7 +240,16 @@ export function JournalView({
               <div
                 key={shift.id}
                 onClick={() => onEditShift(shift)}
-                className="panel-surface md:h-full rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:bg-[var(--bg-hover)]/45 active:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onEditShift(shift);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+                aria-label={`Открыть смену ${formatDateFull(shift.date)}`}
+                className="panel-surface md:h-full rounded-2xl p-4 flex flex-col justify-between gap-3.5 hover:bg-[var(--bg-hover)]/45 active:bg-[var(--bg-hover)] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2"
               >
                 <div className="space-y-3.5">
                   {/* Card Header */}
@@ -272,7 +284,7 @@ export function JournalView({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-[var(--ink-muted)]">
-                        Чистыми (с расч. ГСМ)
+                        Оценка после среднего топлива
                       </div>
                       <div
                         className={`tabular-nums-clean text-2xl font-extrabold tracking-[-0.025em] leading-tight mt-0.5 ${
@@ -282,6 +294,14 @@ export function JournalView({
                         }`}
                       >
                         {formatRub(shift.netProfitEst)}
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-secondary)] mt-1">
+                        Фактически осталось: <span className={shift.onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'}>{formatRub(shift.onHand)}</span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                        {shift.fuelDataStatus === 'Факт смены'
+                          ? `Факт смены · оценка: ${shift.fuelEstimateSource.toLowerCase()}`
+                          : `Оценка: ${shift.fuelEstimateSource.toLowerCase()}`}
                       </div>
                     </div>
 
@@ -311,7 +331,7 @@ export function JournalView({
                     </div>
                   </div>
 
-                  {/* 2x2 Metrics Grid */}
+                  {/* Primary Metrics */}
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-xl bg-[var(--bg-recessed)]/65 px-3 py-2">
                       <div className="text-[11px] font-medium text-[var(--ink-muted)]">
@@ -331,32 +351,56 @@ export function JournalView({
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-[var(--bg-recessed)]/65 px-3 py-2">
-                      <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                        Чист. / км (дох.)
-                      </div>
-                      <div className="tabular-nums-clean text-[13px] font-bold text-[var(--ink-primary)] mt-0.5">
-                        {formatNumber(netPerKm, 1)} ₽{' '}
-                        <span className="text-xs font-semibold text-[var(--ink-secondary)]">
-                          ({formatNumber(shift.incomePerKm, 1)})
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[var(--bg-recessed)]/65 px-3 py-2">
-                      <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                        Маржа смены
-                      </div>
-                      <div
-                        className={`tabular-nums-clean text-[13px] font-bold mt-0.5 ${
-                          shiftMargin >= 0
-                            ? 'text-[var(--profit)]'
-                            : 'text-[var(--cost)]'
+                  </div>
+                  <div className="mt-2 rounded-xl bg-[var(--bg-recessed)]/45 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setExpandedShiftId((current) =>
+                          current === shift.id ? null : shift.id
+                        );
+                      }}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      aria-expanded={expandedShiftId === shift.id}
+                      className="w-full flex items-center gap-1.5 text-left text-[11px] font-semibold text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform duration-200 ${
+                          expandedShiftId === shift.id ? 'rotate-180' : ''
                         }`}
-                      >
-                        {Math.round(shiftMargin)}%
-                      </div>
-                    </div>
+                      />
+                      {expandedShiftId === shift.id
+                        ? 'Скрыть эффективность смены'
+                        : 'Показать эффективность смены'}
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {expandedShiftId === shift.id && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0, y: -4 }}
+                          animate={{ height: 'auto', opacity: 1, y: 0 }}
+                          exit={{ height: 0, opacity: 0, y: -4 }}
+                          transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+                          className="overflow-hidden"
+                        >
+                          <div className="grid grid-cols-2 gap-2 pt-2">
+                            <div>
+                              <div className="text-[11px] font-medium text-[var(--ink-muted)]">Оценка / км</div>
+                              <div className="tabular-nums-clean text-[13px] font-bold text-[var(--ink-primary)] mt-0.5">
+                                {formatNumber(netPerKm, 1)} ₽
+                                <span className="text-xs font-semibold text-[var(--ink-secondary)]"> · выручка {formatNumber(shift.incomePerKm, 1)} ₽</span>
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[11px] font-medium text-[var(--ink-muted)]">Маржа смены</div>
+                              <div className={`tabular-nums-clean text-[13px] font-bold mt-0.5 ${shiftMargin >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'}`}>
+                                {Math.round(shiftMargin)}%
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
 
@@ -367,13 +411,13 @@ export function JournalView({
                       {shift.orders} зак. · {formatNumber(shift.km)} км
                     </span>
                     <span className="text-[var(--ink-muted)]">
-                      ГСМ ~{formatRub(shift.estFuelCost)} · авто {formatRub(shift.carCost)}
+                      Оценка топлива ~{formatRub(shift.estFuelCost)} · авто {formatRub(shift.carCost)}
                     </span>
                   </div>
 
                   {shift.fuelCost > 0 && shift.fuelLiters > 0 ? (
                     <div className="text-[11px] leading-4 text-[var(--ink-muted)] flex items-center gap-x-2 whitespace-nowrap overflow-hidden md:h-4">
-                      <span>АЗС: {formatNumber(shift.fuelLiters, 1)} л</span>
+                      <span>Факт: {formatNumber(shift.fuelLiters, 1)} л</span>
                       {shift.fuelPricePerLiter !== null && (
                         <span>· {formatNumber(shift.fuelPricePerLiter, 2)} ₽/л</span>
                       )}

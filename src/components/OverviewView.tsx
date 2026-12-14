@@ -115,7 +115,7 @@ export function OverviewView({
       ),
     },
     {
-      title: 'До АЗС',
+      title: 'После аренды',
       dataIndex: 'netEarnings',
       key: 'netEarnings',
       align: 'right',
@@ -127,7 +127,7 @@ export function OverviewView({
       ),
     },
     {
-      title: 'На руках',
+      title: 'Осталось после топлива',
       dataIndex: 'moneyOnHand',
       key: 'moneyOnHand',
       align: 'right',
@@ -163,7 +163,7 @@ export function OverviewView({
       ),
     },
     {
-      title: 'Доход / км',
+      title: 'Выручка / км',
       dataIndex: 'incomePerKm',
       key: 'incomePerKm',
       align: 'right',
@@ -250,25 +250,25 @@ export function OverviewView({
             <div className="grid grid-cols-2 divide-x divide-[var(--border-subtle)]">
               <div className="pr-3 sm:pr-5">
                 <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] leading-snug">
-                  На руках (после АЗС)
+                  Осталось после топлива
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 leading-none tabular-nums-clean">
                   <AnimatedNumber value={summary.moneyOnHand} decimals={0} suffix=" ₽" />
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug">
-                  Выручка − авто − АЗС
+                  Выручка − авто − фактическое топливо
                 </div>
               </div>
 
               <div className="pl-3 sm:pl-5">
                 <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] leading-snug">
-                  Чистыми (до АЗС)
+                  После аренды
                 </div>
                 <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] mt-1.5 leading-none tabular-nums-clean">
                   <AnimatedNumber value={summary.netEarnings} decimals={0} suffix=" ₽" />
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug">
-                  Доход {formatRub(summary.totalIncome)} − авто
+                  Выручка {formatRub(summary.totalIncome)} − авто
                 </div>
               </div>
             </div>
@@ -314,7 +314,7 @@ export function OverviewView({
             <div className="p-4 sm:px-6 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-medium text-[var(--ink-secondary)]">
-                  Валовый доход за период
+              Выручка за период
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-0.5">
                   Бонусов за период: {formatRub(summary.totalBonuses)}
@@ -328,7 +328,7 @@ export function OverviewView({
             <div className="p-4 sm:px-6 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-medium text-[var(--ink-secondary)]">
-                  Доход на 1 км пробега
+                  Выручка на 1 км пробега
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-0.5">
                   Себестоимость: {summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км
@@ -348,7 +348,7 @@ export function OverviewView({
             <div className="p-4 sm:px-6 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-medium text-[var(--ink-secondary)]">
-                  Чистая маржа на 1 км
+                  Остаток на 1 км
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-0.5">
                   Цель: не ниже {benchmarkTargets.minMarginPerKm} ₽/км
@@ -390,7 +390,7 @@ export function OverviewView({
           </div>
 
           <div className="p-4 sm:px-6 border-b border-r lg:border-r-0 border-[var(--border-subtle)]">
-            <div className="text-xs font-medium text-[var(--ink-muted)]">Средний доход / заказ</div>
+            <div className="text-xs font-medium text-[var(--ink-muted)]">Средняя выручка / заказ</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.avgIncomePerOrder} decimals={0} suffix=" ₽" />
             </div>
@@ -409,17 +409,17 @@ export function OverviewView({
             </div>
           </div>
 
-          <div className="p-4 sm:px-6 border-r border-[var(--border-subtle)]">
+            <div className="p-4 sm:px-6 border-r border-[var(--border-subtle)] hidden sm:block">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Потрачено топлива</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.totalLiters} decimals={1} suffix=" л" />
             </div>
             <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
-              АЗС: {formatRub(summary.totalFuelCost)}
+              Фактически: {formatRub(summary.totalFuelCost)}
             </div>
           </div>
 
-          <div className="p-4 sm:px-6">
+            <div className="p-4 sm:px-6 hidden sm:block">
             <div className="text-xs font-medium text-[var(--ink-muted)]">Аренда авто и депозит</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.totalCarCost} decimals={0} suffix=" ₽" />
@@ -429,6 +429,31 @@ export function OverviewView({
             </div>
           </div>
         </div>
+        <details className="sm:hidden border-t border-[var(--border-subtle)]">
+          <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-[var(--ink-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+            Показать расходы и топливо
+          </summary>
+          <div className="grid grid-cols-2 border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/40">
+            <div className="p-4 border-r border-[var(--border-subtle)]">
+              <div className="text-xs font-medium text-[var(--ink-muted)]">Потрачено топлива</div>
+              <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
+                <AnimatedNumber value={summary.totalLiters} decimals={1} suffix=" л" />
+              </div>
+              <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
+                Фактически: {formatRub(summary.totalFuelCost)}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="text-xs font-medium text-[var(--ink-muted)]">Авто и депозит</div>
+              <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
+                <AnimatedNumber value={summary.totalCarCost} decimals={0} suffix=" ₽" />
+              </div>
+              <div className="text-xs text-[var(--ink-secondary)] mt-0.5 tabular-nums-clean">
+                ~{summary.shiftsCount > 0 ? formatRub(summary.totalCarCost / summary.shiftsCount) : '0 ₽'} за смену
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
 
       {/* Pulse, Forecast & Period-over-Period Comparison */}
@@ -495,7 +520,7 @@ export function OverviewView({
                 </div>
                 <div className="rounded-xl bg-[var(--bg-recessed)]/70 px-2.5 py-2 min-w-0">
                   <div className="text-[11px] font-medium text-[var(--ink-muted)] leading-tight truncate">
-                    С расч. ГСМ
+                    Оценка после среднего топлива
                   </div>
                   <div className="text-xs font-bold text-[var(--ink-primary)] tabular-nums-clean mt-0.5 truncate">
                     {formatRub(pulse.latestShift.netProfitEst)}
@@ -627,7 +652,7 @@ export function OverviewView({
                   <ArrowLeftRight className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-[13px] font-bold text-[var(--ink-primary)] truncate">
-                  Темп за смену
+                  Сравнение за смену
                 </span>
               </div>
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--bg-recessed)] text-[var(--ink-secondary)] tabular-nums-clean truncate max-w-[130px]">
@@ -637,10 +662,10 @@ export function OverviewView({
 
             <div className="grid grid-cols-2 gap-1.5">
               {[
-                { label: 'На руках', metric: comparison.moneyOnHand },
-                { label: 'Доход', metric: comparison.totalIncome },
+                { label: 'Остаток', metric: comparison.moneyOnHand },
+                { label: 'Выручка', metric: comparison.totalIncome },
                 { label: 'Доход/км', metric: comparison.incomePerKm },
-                { label: 'Ср. чек', metric: comparison.avgIncomePerOrder },
+                { label: 'Средний заказ', metric: comparison.avgIncomePerOrder },
               ].map(({ label, metric }) => {
                 const pct = metric.deltaPct;
                 const isUp = pct !== null && pct >= 0;
@@ -804,6 +829,9 @@ export function OverviewView({
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)] truncate">
               Сравнение периодов
             </h2>
+            <span className="hidden sm:inline text-xs text-[var(--ink-muted)]">
+              Показатели пересчитаны в среднем на смену
+            </span>
           </div>
         </div>
 
@@ -842,7 +870,7 @@ export function OverviewView({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="min-w-0">
                     <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                      На руках
+                      Осталось после топлива
                     </div>
                     <div className="text-lg font-extrabold tracking-[-0.02em] text-[var(--profit)] tabular-nums-clean mt-0.5 truncate">
                       {formatRub(ps.moneyOnHand)}
@@ -860,7 +888,7 @@ export function OverviewView({
                       {formatRub(ps.totalIncome)}
                     </div>
                     <div className="text-[11px] text-[var(--ink-secondary)] tabular-nums-clean truncate">
-                      До АЗС: {formatRub(ps.netEarnings)}
+                      После аренды: {formatRub(ps.netEarnings)}
                     </div>
                   </div>
                 </div>

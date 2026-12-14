@@ -20,6 +20,7 @@ import {
   formatDateShort,
   formatNumber,
   formatRub,
+  pluralizeRu,
 } from '../utils/calculations';
 
 interface AnalyticsViewProps {
@@ -35,6 +36,14 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
   const [rangeMode, setRangeMode] = useState<RangeMode>('14');
 
   const { shifts, summary, expenseProfit, weekdayStats } = data;
+  const fuelBasis =
+    shifts.length === 0
+      ? 'нет данных'
+      : shifts.some((shift) => shift.fuelEstimateSource === 'Среднее по периоду')
+      ? 'среднее по периоду'
+      : shifts.some((shift) => shift.fuelEstimateSource === 'Среднее по всем периодам')
+      ? 'среднее по всем периодам'
+      : 'нет данных';
 
   const displayedShifts = useMemo(() => {
     const list = rangeMode === '14' && shifts.length > 14 ? shifts.slice(-14) : shifts;
@@ -66,10 +75,37 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
 
   const chartSubtitle =
     chartMode === 'net'
-      ? `Реальная прибыль за смену за вычетом авто и расчётного бензина (пунктир — среднее ${formatRub(avgNetProfitEst)})`
+      ? `Оценка остатка за смену после авто и среднего топлива (среднее ${formatRub(avgNetProfitEst)})`
       : chartMode === 'kmEfficiency'
       ? 'Сравнение выручки на 1 км пробега (синий) и себестоимости 1 км (коралл)'
       : 'Количество выполненных заказов за смену и средний пробег на 1 заказ';
+
+  const chartTextAlternative = useMemo(() => {
+    if (displayedShifts.length === 0) return 'Нет данных для графика.';
+    if (chartMode === 'net') {
+      return `График оценки остатка после среднего топлива. ${displayedShifts
+        .map((s) => `${s.fullDate}: ${formatRub(s.netProfitEst)}`)
+        .join('; ')}.`;
+    }
+    if (chartMode === 'kmEfficiency') {
+      return `График эффективности пробега. ${displayedShifts
+        .map(
+          (s) =>
+            `${s.fullDate}: выручка ${s.incomePerKm.toFixed(1).replace('.', ',')} ₽/км, себестоимость ${s.costPerKm.toFixed(1).replace('.', ',')} ₽/км`
+        )
+        .join('; ')}.`;
+    }
+    return `График заказов по сменам. ${displayedShifts
+      .map((s) => `${s.fullDate}: ${s.orders} заказов, ${s.kmPerOrder.toFixed(1).replace('.', ',')} км на заказ`)
+      .join('; ')}.`;
+  }, [chartMode, displayedShifts]);
+
+  const weekdayTextAlternative = weekdayStats
+    .map(
+      (day) =>
+        `${day.dayFull}: ${day.shiftsCount} ${pluralizeRu(day.shiftsCount, ['смена', 'смены', 'смен'])}, средняя выручка ${formatRub(day.avgGross)}, после аренды ${formatRub(day.avgEarnings)}`
+    )
+    .join('; ');
 
   return (
     <div className="space-y-6">
@@ -78,7 +114,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
           Аналитика смен — {summary.name}
         </h1>
         <p className="text-sm text-[var(--ink-secondary)] mt-1">
-          Реальная доходность смен с учётом расчётного топлива, эффективность пробега и лучшие дни
+          Выручка, остаток после топлива, эффективность пробега и лучшие дни
         </p>
       </div>
 
@@ -88,7 +124,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
           <div>
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
               {chartMode === 'net'
-                ? 'Чистая прибыль по сменам (с расч. ГСМ)'
+                ? 'Оценка остатка по сменам'
                 : chartMode === 'kmEfficiency'
                 ? 'Эффективность пробега (₽/км)'
                 : 'Нагрузка и пробег на заказ'}
@@ -100,7 +136,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
               <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-[var(--ink-secondary)]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb]" />
-                  Доход / км
+                  Выручка / км
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#e11d48]" />
@@ -137,7 +173,11 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
           </div>
         </div>
 
-        <div className="h-[260px] sm:h-[300px] w-full">
+        <div
+          className="h-[260px] sm:h-[300px] w-full"
+          role="img"
+          aria-label={chartTextAlternative}
+        >
           <ResponsiveContainer width="100%" height="100%">
             {chartMode === 'net' ? (
               <BarChart
@@ -185,7 +225,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
                   }
                   formatter={(val: unknown, name: unknown) => [
                     formatRub(Number(val)),
-                    name === 'netProfitEst' ? 'Чистыми (с расч. ГСМ)' : 'Доход',
+                    name === 'netProfitEst' ? 'Оценка после среднего топлива' : 'Выручка',
                   ]}
                 />
                 <Bar
@@ -240,7 +280,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
                   }
                   formatter={(val: unknown, name: unknown) => [
                     `${Number(val).toFixed(1).replace('.', ',')} ₽/км`,
-                    name === 'incomePerKm' ? 'Доход / км' : 'Себестоимость / км',
+                    name === 'incomePerKm' ? 'Выручка / км' : 'Себестоимость / км',
                   ]}
                 />
                 <Line
@@ -318,7 +358,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
                 Лучшие дни недели
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                Средний валовый доход и прибыль (до АЗС) по дням недели
+                Средняя выручка и результат после аренды по дням недели
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs text-[var(--ink-secondary)]">
@@ -333,7 +373,11 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
             </div>
           </div>
 
-          <div className="h-[240px] w-full">
+          <div
+            className="h-[240px] w-full"
+            role="img"
+            aria-label={`График по дням недели. ${weekdayTextAlternative}`}
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={weekdayStats}
@@ -387,7 +431,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
                 Топ-5 смен
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                По чистой прибыли с расч. ГСМ
+                По оценке остатка после среднего топлива
               </p>
             </div>
             <Trophy className="w-4 h-4 text-[var(--accent)] shrink-0" />
@@ -439,7 +483,7 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
               Куда уходит выручка
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Соотношение чистой прибыли и обязательных затрат
+              Соотношение остатка и обязательных затрат
             </p>
           </div>
 
@@ -484,10 +528,13 @@ export function AnalyticsView({ data, onEditShift }: AnalyticsViewProps) {
         <section className="panel-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Телеметрия ГСМ
+              Топливо и себестоимость
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Расход топлива и себестоимость километра
+              Расход топлива и стоимость километра
+            </p>
+            <p className="text-[11px] text-[var(--ink-muted)] mt-1">
+              Источник расчёта: {fuelBasis}
             </p>
           </div>
 

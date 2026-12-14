@@ -67,6 +67,12 @@ export function computePeriodShifts(
       : fallbackAvgConsumption;
   const avgFuelPrice =
     totalLiters > 0 ? totalFuelCost / totalLiters : fallbackAvgFuelPrice;
+  const periodFuelSource: ComputedShift['fuelEstimateSource'] =
+    totalLiters > 0 && totalFuelCost > 0
+      ? 'Среднее по периоду'
+      : fallbackAvgConsumption > 0 && fallbackAvgFuelPrice > 0
+      ? 'Среднее по всем периодам'
+      : 'Нет данных';
 
   let runningBalance = 0;
 
@@ -87,6 +93,8 @@ export function computePeriodShifts(
     const shiftEarnings = totalIncome - carCost;
     const estFuelCost =
       ((shift.km * avgConsumptionPer100) / 100) * avgFuelPrice;
+    const fuelDataStatus: ComputedShift['fuelDataStatus'] =
+      shift.fuelLiters > 0 && shift.fuelCost > 0 ? 'Факт смены' : 'Нет данных';
     const netProfitEst = shiftEarnings - estFuelCost;
     const onHand = shiftEarnings - shift.fuelCost;
     runningBalance += onHand;
@@ -115,6 +123,8 @@ export function computePeriodShifts(
       fuelPricePerLiter,
       shiftEarnings,
       estFuelCost,
+      fuelEstimateSource: periodFuelSource,
+      fuelDataStatus,
       netProfitEst,
       onHand,
       cumulativeBalance: runningBalance,
@@ -254,6 +264,20 @@ export function buildDashboardData(
     summary.bonus3Total +
     summary.extraBonusTotal;
 
+  const activePeriod =
+    selectedPeriodId === 'all'
+      ? undefined
+      : periods.find((period) => period.id === selectedPeriodId);
+  const bonus1Label = activePeriod
+    ? `Бонус 1 (${formatRub(activePeriod.bonus1Rate)})`
+    : 'Бонус 1';
+  const bonus2Label = activePeriod
+    ? `Бонус 2 (${formatRub(activePeriod.bonus2Rate)})`
+    : 'Бонус 2';
+  const bonus3Label = activePeriod
+    ? `Фиксированный бонус (${formatRub(activePeriod.bonus3Rate ?? 1800)})`
+    : 'Фиксированный бонус';
+
   const incomeSources: IncomeSourceSlice[] = [
     {
       name: 'Базовая оплата заказов',
@@ -262,7 +286,7 @@ export function buildDashboardData(
       color: '#2563eb',
     },
     {
-      name: 'Бонус 1 170 ₽ (Яндекс)',
+      name: bonus1Label,
       value: summary.bonus1Total,
       share: incomeSum > 0 ? summary.bonus1Total / incomeSum : 0,
       color: '#059669',
@@ -270,7 +294,7 @@ export function buildDashboardData(
     ...(summary.bonus3Total > 0
       ? [
           {
-            name: 'Бонус 1 800 ₽',
+            name: bonus3Label,
             value: summary.bonus3Total,
             share: incomeSum > 0 ? summary.bonus3Total / incomeSum : 0,
             color: '#8b5cf6',
@@ -284,7 +308,7 @@ export function buildDashboardData(
       color: '#0ea5e9',
     },
     {
-      name: 'Бонус 350 ₽ (доп.)',
+      name: bonus2Label,
       value: summary.bonus2Total,
       share: incomeSum > 0 ? summary.bonus2Total / incomeSum : 0,
       color: '#f59e0b',
@@ -295,7 +319,7 @@ export function buildDashboardData(
     summary.totalCarCost + summary.totalFuelCost + Math.max(0, summary.moneyOnHand);
   const expenseProfit: ExpenseProfitSlice[] = [
     {
-      name: 'Чистая прибыль (на руках)',
+      name: 'Остаток после фактического топлива',
       value: Math.max(0, summary.moneyOnHand),
       share: totalDist > 0 ? Math.max(0, summary.moneyOnHand) / totalDist : 0,
       color: '#059669',
@@ -307,7 +331,7 @@ export function buildDashboardData(
       color: '#64748b',
     },
     {
-      name: 'Топливо (АЗС)',
+      name: 'Фактическое топливо',
       value: summary.totalFuelCost,
       share: totalDist > 0 ? summary.totalFuelCost / totalDist : 0,
       color: '#e11d48',
@@ -339,7 +363,7 @@ export function buildDashboardData(
   const benchmarks: BenchmarkItem[] = [
     {
       id: 'income-km',
-      label: 'Доход на 1 км пробега',
+      label: 'Выручка на 1 км пробега',
       targetLabel: `> ${targets.minIncomePerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.incomePerKm,
       formattedActual: `${summary.incomePerKm.toFixed(2).replace('.', ',')} ₽/км`,
@@ -349,7 +373,7 @@ export function buildDashboardData(
         targets.minIncomePerKm > 0
           ? Math.min(100, (summary.incomePerKm / (targets.minIncomePerKm * 1.4)) * 100)
           : 100,
-      formula: 'Валовый доход ÷ Общий пробег',
+      formula: 'Выручка ÷ общий пробег',
       source: `${formatRub(summary.totalIncome)} ÷ ${formatNumber(summary.totalKm)} км`,
       recommendation:
         'Работать в зонах с повышенным спросом и коэффициентами',
@@ -357,7 +381,7 @@ export function buildDashboardData(
     },
     {
       id: 'cost-km',
-      label: 'Себестоимость 1 км (аренда + ГСМ)',
+      label: 'Себестоимость 1 км (аренда + топливо)',
       targetLabel: `< ${targets.maxCostPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.costPerKm,
       formattedActual: `${summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км`,
@@ -367,7 +391,7 @@ export function buildDashboardData(
         targets.maxCostPerKm > 0
           ? Math.min(100, (summary.costPerKm / (targets.maxCostPerKm * 1.35)) * 100)
           : 0,
-      formula: '(Аренда и депозит + АЗС) ÷ Общий пробег',
+      formula: '(Аренда и депозит + фактическое топливо) ÷ общий пробег',
       source: `${formatRub(summary.totalCarCost + summary.totalFuelCost)} ÷ ${formatNumber(summary.totalKm)} км`,
       recommendation:
         'Контролировать стиль вождения и заправляться по выгодным ценам',
@@ -375,7 +399,7 @@ export function buildDashboardData(
     },
     {
       id: 'margin-km',
-      label: 'Чистая маржа на 1 км',
+      label: 'Остаток на 1 км',
       targetLabel: `> ${targets.minMarginPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       actualValue: summary.netMarginPerKm,
       formattedActual: `${summary.netMarginPerKm.toFixed(2).replace('.', ',')} ₽/км`,
@@ -385,7 +409,7 @@ export function buildDashboardData(
         targets.minMarginPerKm > 0
           ? Math.min(100, Math.max(0, (summary.netMarginPerKm / (targets.minMarginPerKm * 1.8)) * 100))
           : 100,
-      formula: 'Доход на 1 км − Себестоимость 1 км',
+      formula: 'Выручка на 1 км − себестоимость 1 км',
       source: `${summary.incomePerKm.toFixed(2).replace('.', ',')} − ${summary.costPerKm.toFixed(2).replace('.', ',')} ₽/км`,
       recommendation: `Удерживать чистую прибыль с каждого км не ниже ${targets.minMarginPerKm} ₽`,
       priority: 'Критический',

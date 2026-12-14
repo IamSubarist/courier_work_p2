@@ -145,7 +145,7 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
               </div>
               <div className="text-xs text-[var(--ink-muted)] mt-1 tabular-nums-clean">
                 {calc.neededNet > 0
-                  ? `Чистыми: ~${formatRub(calc.goalNetPerOrder)}/зак. · грязными всего ${formatRub(calc.neededGross)}`
+                  ? `После удержаний: ~${formatRub(calc.goalNetPerOrder)}/зак. · до удержаний ${formatRub(calc.neededGross)}`
                   : `Уже заработано ${formatRub(settings.alreadyEarned)} при цели ${formatRub(settings.targetBalance)}`}
               </div>
             </div>
@@ -166,7 +166,7 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
           <>
             <div>
               <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)]">
-                Чистыми за {settings.ordersCount} зак. по {formatRub(settings.minRate)}
+                После удержаний за {settings.ordersCount} зак. по {formatRub(settings.minRate)}
               </div>
               <div className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 tabular-nums-clean">
                 {formatRub(calc.netForOrders)}
@@ -456,7 +456,7 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
                       Минималка за заказ (₽)
                     </label>
                     <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
-                      Чистыми: ~{formatRub(calc.netPerOrder)}/зак.
+                      После удержаний: ~{formatRub(calc.netPerOrder)}/зак.
                     </span>
                   </div>
 
@@ -703,7 +703,7 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
             <>
               <div className="min-w-0">
                 <div className="text-[11px] font-medium text-[var(--ink-muted)] leading-tight">
-                  Чистыми · {settings.ordersCount} зак.
+                  После удержаний · {settings.ordersCount} зак.
                 </div>
                 <div className="text-lg font-extrabold tracking-[-0.02em] text-[var(--profit)] tabular-nums-clean leading-tight mt-0.5">
                   {formatRub(calc.netForOrders)}

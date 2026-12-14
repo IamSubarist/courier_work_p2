@@ -39,6 +39,8 @@ export interface ComputedShift extends ShiftInput {
   fuelPricePerLiter: number | null; // Цена / л (P)
   shiftEarnings: number; // Заработок за смену до АЗС (Q)
   estFuelCost: number; // Расчетный расход топлива за смену по среднему ценнику
+  fuelEstimateSource: 'Среднее по периоду' | 'Среднее по всем периодам' | 'Нет данных';
+  fuelDataStatus: 'Факт смены' | 'Нет данных';
   netProfitEst: number; // Чистый доход за день с учетом ср. расхода (R)
   onHand: number; // На руках с АЗС (S)
   cumulativeBalance: number; // Накопительный баланс (T)

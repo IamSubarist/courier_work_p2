@@ -22,11 +22,11 @@ export function exportShiftsToCsv(
     'Бонусы (₽)',
     'Общий доход (₽)',
     'Авто (₽)',
-    'АЗС факт (₽)',
+    'Фактическое топливо (₽)',
     'Литры (л)',
     'На руках (₽)',
     'Расч. ГСМ (₽)',
-    'Чистыми с расч. ГСМ (₽)',
+    'Оценка после среднего топлива (₽)',
     'Доход/км (₽)',
   ];
 
@@ -131,8 +131,8 @@ export function printPeriodReport(data: DashboardData): void {
   <p class="sub">Сформировано ${new Date().toLocaleDateString('ru-RU')} · Смен: ${summary.shiftsCount} · Заказов: ${formatNumber(summary.totalOrders)} · Пробег: ${formatNumber(summary.totalKm)} км</p>
 
   <div class="grid">
-    <div class="card"><div class="card-lbl">На руках (после АЗС)</div><div class="card-val pos">${formatRub(summary.moneyOnHand, 2)}</div></div>
-    <div class="card"><div class="card-lbl">Чистый заработок (до АЗС)</div><div class="card-val">${formatRub(summary.netEarnings)}</div></div>
+    <div class="card"><div class="card-lbl">Осталось после топлива</div><div class="card-val pos">${formatRub(summary.moneyOnHand, 2)}</div></div>
+    <div class="card"><div class="card-lbl">После аренды</div><div class="card-val">${formatRub(summary.netEarnings)}</div></div>
     <div class="card"><div class="card-lbl">Валовый доход</div><div class="card-val">${formatRub(summary.totalIncome)}</div></div>
     <div class="card"><div class="card-lbl">Топливо / Авто</div><div class="card-val">${formatRub(summary.totalFuelCost)} / ${formatRub(summary.totalCarCost)}</div></div>
   </div>
@@ -147,9 +147,9 @@ export function printPeriodReport(data: DashboardData): void {
         <th class="num">Заказы</th>
         <th class="num">Доход</th>
         <th class="num">Авто</th>
-        <th class="num">АЗС</th>
+        <th class="num">Фактическое топливо</th>
         <th class="num">На руках</th>
-        <th class="num">Чистыми (с расч. ГСМ)</th>
+        <th class="num">Оценка после среднего топлива</th>
       </tr>
     </thead>
     <tbody>${shiftRowsHtml}</tbody>

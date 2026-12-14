@@ -206,7 +206,7 @@ export function ShiftModal({
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[11px] text-[var(--ink-muted)]">Доход / км</div>
+            <div className="text-[11px] text-[var(--ink-muted)]">Выручка / км</div>
             <div className="tabular-nums-clean text-sm font-bold text-[var(--accent)] mt-0.5">
               {formatNumber(incomePerKm, 1)} ₽
             </div>
@@ -379,13 +379,13 @@ export function ShiftModal({
           <div className="flex items-center gap-2 min-w-0">
             <Fuel className="w-3.5 h-3.5 text-[var(--cost)] shrink-0" />
             <span className="text-xs font-semibold text-[var(--ink-secondary)] truncate">
-              АЗС и авто
+              Фактическое топливо и авто
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="tabular-nums-clean text-xs font-semibold text-[var(--ink-muted)]">
               авто {formatRub(carCost)}
-              {form.fuelCost > 0 ? ` · АЗС −${formatRub(form.fuelCost)}` : ''}
+              {form.fuelCost > 0 ? ` · топливо −${formatRub(form.fuelCost)}` : ''}
             </span>
             <ChevronDown
               className={`w-4 h-4 text-[var(--ink-muted)] transition-transform duration-200 ${
