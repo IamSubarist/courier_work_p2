@@ -85,8 +85,8 @@ const BENCHMARK_TARGETS_KEY = 'courier_pro_benchmark_targets_v1';
 
 const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'Обзор и KPI', shortLabel: 'Обзор', icon: LayoutDashboard },
-  { id: 'calculator', label: 'Калькулятор минималки', shortLabel: 'Расчёт', icon: Calculator },
-  { id: 'analytics', label: 'Дашборд аналитики', shortLabel: 'Графики', icon: BarChart3 },
+  { id: 'calculator', label: 'Расчёт дохода', shortLabel: 'Расчёт', icon: Calculator },
+  { id: 'analytics', label: 'Аналитика смен', shortLabel: 'Анализ', icon: BarChart3 },
   { id: 'journal', label: 'Журнал смен', shortLabel: 'Журнал', icon: NotebookTabs },
   { id: 'vehicle', label: 'Мой транспорт', shortLabel: 'Авто', icon: Car },
   { id: 'settings', label: 'Тарифы и данные', shortLabel: 'Тарифы', icon: SlidersHorizontal },

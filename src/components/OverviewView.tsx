@@ -252,11 +252,11 @@ export function OverviewView({
                 <div className="text-xs sm:text-sm font-semibold text-[var(--ink-secondary)] leading-snug">
                   Осталось после топлива
                 </div>
-                <div className="text-xl sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 leading-none tabular-nums-clean">
+                <div className="text-lg sm:text-3xl font-extrabold tracking-[-0.03em] text-[var(--profit)] mt-1.5 leading-none tabular-nums-clean whitespace-nowrap">
                   <AnimatedNumber value={summary.moneyOnHand} decimals={0} suffix=" ₽" />
                 </div>
                 <div className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug">
-                  Выручка − авто − фактическое топливо
+                  Выручка − авто − АЗС
                 </div>
               </div>
 
@@ -296,11 +296,11 @@ export function OverviewView({
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: slice.color }}
                     />
-                    <span>{slice.name}:</span>
-                    <span className="tabular-nums-clean font-semibold text-[var(--ink-primary)]">
+                    <span>{slice.name === 'Фактическое топливо' ? 'АЗС' : slice.name}:</span>
+                    <span className="tabular-nums-clean font-semibold text-[var(--ink-primary)] whitespace-nowrap">
                       {formatRub(slice.value)}
                     </span>
-                    <span className="tabular-nums-clean text-[var(--ink-muted)]">
+                    <span className="tabular-nums-clean text-[var(--ink-muted)] whitespace-nowrap">
                       ({(slice.share * 100).toFixed(0)}%)
                     </span>
                   </div>
@@ -390,7 +390,7 @@ export function OverviewView({
           </div>
 
           <div className="p-4 sm:px-6 border-b border-r lg:border-r-0 border-[var(--border-subtle)]">
-            <div className="text-xs font-medium text-[var(--ink-muted)]">Средняя выручка / заказ</div>
+            <div className="text-xs font-medium text-[var(--ink-muted)] leading-tight">Выручка / заказ</div>
             <div className="text-xl font-bold tracking-[-0.02em] text-[var(--ink-primary)] mt-1">
               <AnimatedNumber value={summary.avgIncomePerOrder} decimals={0} suffix=" ₽" />
             </div>
@@ -519,8 +519,8 @@ export function OverviewView({
                   </div>
                 </div>
                 <div className="rounded-xl bg-[var(--bg-recessed)]/70 px-2.5 py-2 min-w-0">
-                  <div className="text-[11px] font-medium text-[var(--ink-muted)] leading-tight truncate">
-                    Оценка после среднего топлива
+                  <div className="text-[11px] font-medium text-[var(--ink-muted)] leading-tight">
+                    После топлива*
                   </div>
                   <div className="text-xs font-bold text-[var(--ink-primary)] tabular-nums-clean mt-0.5 truncate">
                     {formatRub(pulse.latestShift.netProfitEst)}

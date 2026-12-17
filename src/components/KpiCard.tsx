@@ -101,7 +101,7 @@ export function KpiCard({
           >
             <Icon className="w-[18px] h-[18px]" strokeWidth={2} />
           </div>
-          <span className="text-[13px] font-medium text-[var(--ink-secondary)] leading-tight truncate">
+          <span className="text-[13px] font-medium text-[var(--ink-secondary)] leading-tight sm:line-clamp-2">
             {title}
           </span>
         </div>
@@ -117,7 +117,7 @@ export function KpiCard({
           <div className="text-2xl sm:text-[26px] font-bold tracking-[-0.03em] text-[var(--ink-primary)] leading-none">
             <AnimatedNumber value={value} decimals={decimals} suffix={suffix} />
           </div>
-          <p className="text-xs text-[var(--ink-muted)] mt-1.5 truncate">
+          <p className="text-xs text-[var(--ink-muted)] mt-1.5 leading-snug sm:line-clamp-2">
             {subtitle}
           </p>
         </div>

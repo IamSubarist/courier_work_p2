@@ -283,8 +283,8 @@ export function JournalView({
                   {/* Primary Financial Block */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-xs font-medium text-[var(--ink-muted)]">
-                        Оценка после среднего топлива
+                      <div className="text-xs font-medium text-[var(--ink-muted)] leading-tight">
+                        Оценка после топлива
                       </div>
                       <div
                         className={`tabular-nums-clean text-2xl font-extrabold tracking-[-0.025em] leading-tight mt-0.5 ${
@@ -295,12 +295,12 @@ export function JournalView({
                       >
                         {formatRub(shift.netProfitEst)}
                       </div>
-                      <div className="text-[11px] text-[var(--ink-secondary)] mt-1">
-                        Фактически осталось: <span className={shift.onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'}>{formatRub(shift.onHand)}</span>
+                      <div className="text-[11px] text-[var(--ink-secondary)] mt-1 whitespace-nowrap">
+                        Осталось фактически: <span className={`font-semibold tabular-nums-clean ${shift.onHand >= 0 ? 'text-[var(--profit)]' : 'text-[var(--cost)]'}`}>{formatRub(shift.onHand)}</span>
                       </div>
-                      <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                      <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-tight">
                         {shift.fuelDataStatus === 'Факт смены'
-                          ? `Факт смены · оценка: ${shift.fuelEstimateSource.toLowerCase()}`
+                          ? `Факт · оценка: ${shift.fuelEstimateSource.toLowerCase()}`
                           : `Оценка: ${shift.fuelEstimateSource.toLowerCase()}`}
                       </div>
                     </div>
@@ -312,20 +312,6 @@ export function JournalView({
                         </span>
                         <span className="tabular-nums-clean text-xs font-bold text-[var(--ink-primary)]">
                           {formatRub(shift.totalIncome)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-[var(--ink-muted)] mr-1.5">
-                          На руках
-                        </span>
-                        <span
-                          className={`tabular-nums-clean text-xs font-bold ${
-                            shift.onHand >= 0
-                              ? 'text-[var(--profit)]'
-                              : 'text-[var(--cost)]'
-                          }`}
-                        >
-                          {formatRub(shift.onHand)}
                         </span>
                       </div>
                     </div>

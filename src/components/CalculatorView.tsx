@@ -325,11 +325,11 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
                 {/* Target Balance */}
                 <div className="pt-4 border-t border-[var(--border-subtle)]">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <label className="text-sm font-bold text-[var(--ink-primary)] inline-flex items-center gap-1.5">
+                    <label className="text-sm font-bold text-[var(--ink-primary)] inline-flex items-center gap-1.5 min-w-0">
                       <Target className="w-4 h-4 text-[var(--accent)]" />
-                      Хочу на балансе чистыми (₽)
+                      <span>Чистыми на балансе</span>
                     </label>
-                    <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean">
+                    <span className="text-xs text-[var(--ink-muted)] tabular-nums-clean whitespace-nowrap shrink-0">
                       Добрать: {formatRub(calc.neededNet)}
                     </span>
                   </div>
@@ -533,10 +533,10 @@ export function CalculatorView({ periodOnHand, periodName }: CalculatorViewProps
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                  Комиссии и налог ({calc.totalPct.toFixed(2).replace('.', ',')}%)
+                  Комиссии и налог <span className="whitespace-nowrap">({calc.totalPct.toFixed(2).replace('.', ',')}%)</span>
                 </h2>
-                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-                  Ставки сохраняются автоматически и вычитаются с каждого заказа
+                <p className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-snug">
+                  Ставки сохраняются автоматически и вычитаются из каждого заказа
                 </p>
               </div>
               <Button
